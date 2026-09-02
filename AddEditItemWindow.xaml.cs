@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 
 namespace MeteriaalManagement
@@ -6,16 +8,20 @@ namespace MeteriaalManagement
     {
         public InventoryItem? Result { get; private set; }
 
-        public AddEditItemWindow()
+        public AddEditItemWindow(IEnumerable<string> locations)
         {
             InitializeComponent();
+            // Populate location combobox
+            LocationBox.ItemsSource = locations.ToList();
+            if (LocationBox.Items.Count > 0)
+                LocationBox.SelectedIndex = 0;
         }
 
         private void Ok_Click(object sender, RoutedEventArgs e)
         {
             var name = NameBox.Text.Trim();
             var code = CodeBox.Text.Trim();
-            var location = LocationBox.Text.Trim();
+            var location = (LocationBox.SelectedItem as string) ?? string.Empty;
             var desc = DescriptionBox.Text.Trim();
             if (!int.TryParse(QuantityBox.Text.Trim(), out var qty))
                 qty = 1;

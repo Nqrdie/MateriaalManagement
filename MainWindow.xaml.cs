@@ -16,13 +16,13 @@ namespace MeteriaalManagement
 {
     public enum InventoryStatus
     {
-        InOpslag = 0,
-        Beschikbaar = 1,
+        Beschikbaar = 0,
+        InOpslag = 1,
         InGebruik = 2,
-        Onderhoud = 3,
-        Bruikleen = 4,
-        Vermist = 5,
-        Kapot = 6,
+        Bruikleen = 3,
+        Onderhoud = 4,
+        Kapot = 5,
+        Vermist = 6,
         Overig1 = 7,
         Overig2 = 8,
         Overig3 = 9,
@@ -37,6 +37,20 @@ namespace MeteriaalManagement
 
     public partial class MainWindow : Window
     {
+        // Known locations used for navigation and dropdowns
+        public ObservableCollection<string> Locations { get; } = new()
+        {
+            "Kazerne Alpha",
+            "X0.12",
+            "X2.05 Kantoor P&I",
+            "X2.13",
+            "Container",
+            "Oirschot",
+            "Harskamp",
+            "MSI laptops SN",
+            "Stage Kantoren"
+        };
+
         public ObservableCollection<InventoryItem> InventoryItems { get; } = new()
         {
             new InventoryItem("Kevlar Helm", "KL-2000", InventoryStatus.InOpslag, "Kazerne Alpha", "1001", 1, "Standaard kevlar helm"),
@@ -64,23 +78,29 @@ namespace MeteriaalManagement
 
         private void MainWindow_Loaded(object? sender, RoutedEventArgs e)
         {
+            // Prepare a view for filtering/sorting
             _inventoryView = CollectionViewSource.GetDefaultView(InventoryItems);
             _inventoryView.Filter = InventoryFilter;
 
+            // Find the ItemsControl that shows the cards
             _itemsControl = FindVisualChildren<ItemsControl>(this).FirstOrDefault(ic => ic.ItemsSource == InventoryItems)
                             ?? FindVisualChildren<ItemsControl>(this).FirstOrDefault();
 
+            // Hook interaction handlers
             if (FindName("SearchBox") is TextBox searchBox)
             {
                 searchBox.TextChanged += SearchBox_TextChanged;
             }
 
+            // Attach click handlers to visible buttons (some are wired in XAML too)
             foreach (var button in FindVisualChildren<Button>(this))
             {
+                // Avoid attaching multiple times
                 button.Click -= GenericButton_Click;
                 button.Click += GenericButton_Click;
             }
 
+            // Attach a mouse-up handler on the items control to detect clicks on cards
             if (_itemsControl is not null)
             {
                 _itemsControl.PreviewMouseLeftButtonUp -= ItemsControl_PreviewMouseLeftButtonUp;
@@ -149,6 +169,7 @@ namespace MeteriaalManagement
                 return;
             }
 
+            // Treat other nav buttons as location filters; "Alle Locaties" clears
             if (text.Equals("Alle Locaties", StringComparison.OrdinalIgnoreCase))
             {
                 _locationFilter = null;
@@ -162,10 +183,11 @@ namespace MeteriaalManagement
 
         private void ShowAddItemWindow()
         {
-            var dlg = new AddEditItemWindow();
-            dlg.Owner = this;
+            // pass known locations so user chooses from dropdown
+            var dlg = new AddEditItemWindow(Locations) { Owner = this };
             if (dlg.ShowDialog() == true && dlg.Result is InventoryItem newItem)
             {
+                // Ensure unique id if empty
                 var nextId = (InventoryItems.Select(i =>
                 {
                     if (int.TryParse(i.Id, out var v)) return v;
@@ -213,20 +235,27 @@ namespace MeteriaalManagement
 
             if (border.DataContext is InventoryItem item)
             {
-                var details =
-                    $"Naam: {item.Name}\n" +
-                    $"Code: {item.Code}\n" +
-                    $"Beschrijving: {item.Description}\n" +
-                    $"Status: {item.StatusText}\n" +
-                    $"Locatie: {item.Location}\n" +
-                    $"ID: {item.Id}\n" +
-                    $"Aantal: {item.Quantity}";
-                MessageBox.Show(details, "Item details", MessageBoxButton.OK, MessageBoxImage.Information);
+                // Open item details window (editable + delete)
+                var dlg = new ItemDetailsWindow(item, Locations) { Owner = this };
+                dlg.ShowDialog();
+
+                // If deleted, remove from collection
+                if (dlg.IsDeleted)
+                {
+                    if (MessageBox.Show($"Verwijder item '{item.Name}' (ID: {item.Id}) permanent?", "Bevestig verwijderen", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
+                    {
+                        InventoryItems.Remove(item);
+                    }
+                }
+
+                _inventoryView?.Refresh();
             }
         }
 
         private static string? ExtractButtonText(Button btn)
         {
+            // Button.Content could be a string, a TextBlock, or a Panel containing TextBlocks.
+            // Prefer the most meaningful text (longer text or containing letters/digits).
             if (btn.Content is string s)
                 return s;
 
@@ -244,9 +273,11 @@ namespace MeteriaalManagement
                         if (string.IsNullOrEmpty(txt))
                             continue;
 
+                        // Prefer text with letters/digits or length > 1 (avoid single-symbol labels like "＋")
                         if (txt.Length > 1 || txt.Any(char.IsLetterOrDigit))
                             return txt;
 
+                        // keep first non-empty as fallback
                         if (fallback is null)
                             fallback = t;
                     }
@@ -256,10 +287,12 @@ namespace MeteriaalManagement
                     return fallback.Text;
             }
 
+            // If template content or other cases, attempt visual tree search and apply same selection heuristic
             var texts = FindVisualChildren<TextBlock>(btn).Select(t => (t.Text ?? string.Empty).Trim()).Where(x => !string.IsNullOrEmpty(x)).ToList();
             if (texts.Count == 0)
                 return null;
 
+            // prefer text containing letters/digits or longer
             var best = texts.FirstOrDefault(x => x.Length > 1 || x.Any(char.IsLetterOrDigit));
             return best ?? texts.First();
         }
@@ -479,6 +512,7 @@ namespace MeteriaalManagement
         public int Quantity { get => _quantity; set { if (_quantity != value) { _quantity = value; RaisePropertyChanged(nameof(Quantity)); } } }
         public string Description { get => _description; set { if (_description != value) { _description = value; RaisePropertyChanged(nameof(Description)); } } }
 
+        // Simple icon indicator based on first letter of Name or Code
         public string Icon => !string.IsNullOrWhiteSpace(Name) ? Name.Substring(0, 1).ToUpperInvariant() : (!string.IsNullOrWhiteSpace(Code) ? Code.Substring(0, 1).ToUpperInvariant() : "•");
 
         public InventoryItem(
