@@ -16,22 +16,37 @@ namespace MeteriaalManagement
 {
     public enum InventoryStatus
     {
-        Beschikbaar = 0,
-        InGebruik = 1,
-        Onderhoud = 2,
-        Bruikleen = 3,
-        Vermist = 4
+        InOpslag = 0,
+        Beschikbaar = 1,
+        InGebruik = 2,
+        Onderhoud = 3,
+        Bruikleen = 4,
+        Vermist = 5,
+        Kapot = 6,
+        Overig1 = 7,
+        Overig2 = 8,
+        Overig3 = 9,
+        Overig4 = 10,
+        Overig5 = 11,
+        Overig6 = 12,
+        Overig7 = 13,
+        Overig8 = 14,
+        Overig9 = 15,
+        Overig10 = 16
     }
 
     public partial class MainWindow : Window
     {
         public ObservableCollection<InventoryItem> InventoryItems { get; } = new()
         {
+            new InventoryItem("Kevlar Helm", "KL-2000", InventoryStatus.InOpslag, "Kazerne Alpha", "1001", 1, "Standaard kevlar helm"),
             new InventoryItem("Kevlar Helm", "KL-2000", InventoryStatus.Beschikbaar, "Kazerne Alpha", "1001", 1, "Standaard kevlar helm"),
             new InventoryItem("Kevlar Helm", "KL-2000", InventoryStatus.InGebruik, "Kazerne Alpha", "1002", 1, "In gebruik door instructeur"),
             new InventoryItem("Kevlar Helm", "KL-2000", InventoryStatus.Onderhoud, "Kazerne Alpha", "1003", 1, "Geeft kras aan"),
             new InventoryItem("Kevlar Helm", "KL-2000", InventoryStatus.Bruikleen, "Kazerne Alpha", "1004", 1, "Uitgeleend aan stagiair"),
             new InventoryItem("Kevlar Helm", "KL-2000", InventoryStatus.Vermist, "Kazerne Alpha", "1005", 1, "Vermist sinds 2025-11-01"),
+            new InventoryItem("Kevlar Helm", "KL-2000", InventoryStatus.Kapot, "Kazerne Alpha", "1005", 1, "Beschoten met een .50"),
+            new InventoryItem("Kevlar Helm", "KL-2000", InventoryStatus.Overig1, "Kazerne Alpha", "1005", 1, "Niemand weet wat hier mee is gebeurd"),
         };
 
         private ICollectionView? _inventoryView;
@@ -439,11 +454,23 @@ namespace MeteriaalManagement
 
         public string StatusText => Status switch
         {
+            InventoryStatus.InOpslag => "In opslag",
             InventoryStatus.Beschikbaar => "Beschikbaar",
             InventoryStatus.InGebruik => "In gebruik",
             InventoryStatus.Onderhoud => "Onderhoud",
             InventoryStatus.Bruikleen => "Bruikleen",
             InventoryStatus.Vermist => "Vermist",
+            InventoryStatus.Kapot => "Kapot",
+            InventoryStatus.Overig1 => "Overig",
+            InventoryStatus.Overig2 => "Overig",
+            InventoryStatus.Overig3 => "Overig",
+            InventoryStatus.Overig4 => "Overig",
+            InventoryStatus.Overig5 => "Overig",
+            InventoryStatus.Overig6 => "Overig",
+            InventoryStatus.Overig7 => "Overig",
+            InventoryStatus.Overig8 => "Overig",
+            InventoryStatus.Overig9 => "Overig",
+            InventoryStatus.Overig10 => "Overig",
             _ => "Onbekend"
         };
 

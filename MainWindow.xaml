@@ -27,11 +27,23 @@
         <SolidColorBrush x:Key="MutedTextBrush" Color="#777C74"/>
         <SolidColorBrush x:Key="GoodBrush" Color="#0063FF"/>
         <SolidColorBrush x:Key="WarningBrush" Color="#D2A33B"/>
+        <SolidColorBrush x:Key="StatusBubbleStorage" Color="Green"/>
         <SolidColorBrush x:Key="StatusBubbleAvailable" Color="LimeGreen"/>
         <SolidColorBrush x:Key="StatusBubbleInUse" Color="Purple"/>
         <SolidColorBrush x:Key="StatusBubbleMaintenance" Color="Orange"/>
         <SolidColorBrush x:Key="StatusBubbleLoaned" Color="Blue"/>
         <SolidColorBrush x:Key="StatusBubbleMissing" Color="Red"/>
+        <SolidColorBrush x:Key="StatusBubbleBroken" Color="DarkRed"/>
+        <SolidColorBrush x:Key="StatusBubbleOther1" Color="Black"/>
+        <SolidColorBrush x:Key="StatusBubbleOther2" Color="Black"/>
+        <SolidColorBrush x:Key="StatusBubbleOther3" Color="Black"/>
+        <SolidColorBrush x:Key="StatusBubbleOther4" Color="Black"/>
+        <SolidColorBrush x:Key="StatusBubbleOther5" Color="Black"/>
+        <SolidColorBrush x:Key="StatusBubbleOther6" Color="Black"/>
+        <SolidColorBrush x:Key="StatusBubbleOther7" Color="Black"/>
+        <SolidColorBrush x:Key="StatusBubbleOther8" Color="Black"/>
+        <SolidColorBrush x:Key="StatusBubbleOther9" Color="Black"/>
+        <SolidColorBrush x:Key="StatusBubbleOther10" Color="Black"/>
 
 
         <!-- ===== BASE STYLES ===== -->
@@ -315,6 +327,12 @@
 
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Status}"
+                                                        Value="{x:Static local:InventoryStatus.InOpslag}">
+                                                <Setter Property="Background"
+                                                       Value="{DynamicResource StatusBubbleStorage}"/>
+                                            </DataTrigger>
+                                            
+                                            <DataTrigger Binding="{Binding Status}"
                                                          Value="{x:Static local:InventoryStatus.Beschikbaar}">
                                                 <Setter Property="Background"
                                                         Value="{DynamicResource StatusBubbleAvailable}"/>
@@ -342,6 +360,63 @@
                                                          Value="{x:Static local:InventoryStatus.Vermist}">
                                                 <Setter Property="Background"
                                                         Value="{DynamicResource StatusBubbleMissing}"/>
+                                            </DataTrigger>
+
+                                            <DataTrigger Binding="{Binding Status}"
+                                                         Value="{x:Static local:InventoryStatus.Kapot}">
+                                                <Setter Property="Background"
+                                                        Value="{DynamicResource StatusBubbleBroken}"/>
+                                            </DataTrigger>
+
+                                            <DataTrigger Binding="{Binding Status}"
+                                                         Value="{x:Static local:InventoryStatus.Overig1}">
+                                                <Setter Property="Background"
+                                                        Value="{DynamicResource StatusBubbleOther1}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Status}"
+                                                         Value="{x:Static local:InventoryStatus.Overig2}">
+                                                <Setter Property="Background"
+                                                        Value="{DynamicResource StatusBubbleOther1}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Status}"
+                                                         Value="{x:Static local:InventoryStatus.Overig3}">
+                                                <Setter Property="Background"
+                                                        Value="{DynamicResource StatusBubbleOther1}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Status}"
+                                                         Value="{x:Static local:InventoryStatus.Overig4}">
+                                                <Setter Property="Background"
+                                                        Value="{DynamicResource StatusBubbleOther1}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Status}"
+                                                         Value="{x:Static local:InventoryStatus.Overig5}">
+                                                <Setter Property="Background"
+                                                        Value="{DynamicResource StatusBubbleOther1}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Status}"
+                                                         Value="{x:Static local:InventoryStatus.Overig6}">
+                                                <Setter Property="Background"
+                                                        Value="{DynamicResource StatusBubbleOther1}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Status}"
+                                                         Value="{x:Static local:InventoryStatus.Overig7}">
+                                                <Setter Property="Background"
+                                                        Value="{DynamicResource StatusBubbleOther1}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Status}"
+                                                         Value="{x:Static local:InventoryStatus.Overig8}">
+                                                <Setter Property="Background"
+                                                        Value="{DynamicResource StatusBubbleOther1}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Status}"
+                                                         Value="{x:Static local:InventoryStatus.Overig9}">
+                                                <Setter Property="Background"
+                                                        Value="{DynamicResource StatusBubbleOther1}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Status}"
+                                                         Value="{x:Static local:InventoryStatus.Overig10}">
+                                                <Setter Property="Background"
+                                                        Value="{DynamicResource StatusBubbleOther1}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
