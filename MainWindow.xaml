@@ -34,16 +34,6 @@
         <SolidColorBrush x:Key="StatusBubbleLoaned" Color="Blue"/>
         <SolidColorBrush x:Key="StatusBubbleMissing" Color="Red"/>
         <SolidColorBrush x:Key="StatusBubbleBroken" Color="DarkRed"/>
-        <SolidColorBrush x:Key="StatusBubbleOther1" Color="Black"/>
-        <SolidColorBrush x:Key="StatusBubbleOther2" Color="Black"/>
-        <SolidColorBrush x:Key="StatusBubbleOther3" Color="Black"/>
-        <SolidColorBrush x:Key="StatusBubbleOther4" Color="Black"/>
-        <SolidColorBrush x:Key="StatusBubbleOther5" Color="Black"/>
-        <SolidColorBrush x:Key="StatusBubbleOther6" Color="Black"/>
-        <SolidColorBrush x:Key="StatusBubbleOther7" Color="Black"/>
-        <SolidColorBrush x:Key="StatusBubbleOther8" Color="Black"/>
-        <SolidColorBrush x:Key="StatusBubbleOther9" Color="Black"/>
-        <SolidColorBrush x:Key="StatusBubbleOther10" Color="Black"/>
 
 
         <!-- ===== BASE STYLES ===== -->
@@ -320,110 +310,11 @@
                             <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                             <TextBlock Text="{Binding Code}" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,3,0,8"/>
                             <Border Padding="9,4" CornerRadius="10" HorizontalAlignment="Left">
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="Background"
-                                                Value="{DynamicResource SurfaceHoverBrush}"/>
-
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Status}"
-                                                        Value="{x:Static local:InventoryStatus.InOpslag}">
-                                                <Setter Property="Background"
-                                                       Value="{DynamicResource StatusBubbleStorage}"/>
-                                            </DataTrigger>
-                                            
-                                            <DataTrigger Binding="{Binding Status}"
-                                                         Value="{x:Static local:InventoryStatus.Beschikbaar}">
-                                                <Setter Property="Background"
-                                                        Value="{DynamicResource StatusBubbleAvailable}"/>
-                                            </DataTrigger>
-
-                                            <DataTrigger Binding="{Binding Status}"
-                                                         Value="{x:Static local:InventoryStatus.InGebruik}">
-                                                <Setter Property="Background"
-                                                        Value="{DynamicResource StatusBubbleInUse}"/>
-                                            </DataTrigger>
-
-                                            <DataTrigger Binding="{Binding Status}"
-                                                         Value="{x:Static local:InventoryStatus.Onderhoud}">
-                                                <Setter Property="Background"
-                                                        Value="{DynamicResource StatusBubbleMaintenance}"/>
-                                            </DataTrigger>
-
-                                            <DataTrigger Binding="{Binding Status}"
-                                                         Value="{x:Static local:InventoryStatus.Bruikleen}">
-                                                <Setter Property="Background"
-                                                        Value="{DynamicResource StatusBubbleLoaned}"/>
-                                            </DataTrigger>
-
-                                            <DataTrigger Binding="{Binding Status}"
-                                                         Value="{x:Static local:InventoryStatus.Vermist}">
-                                                <Setter Property="Background"
-                                                        Value="{DynamicResource StatusBubbleMissing}"/>
-                                            </DataTrigger>
-
-                                            <DataTrigger Binding="{Binding Status}"
-                                                         Value="{x:Static local:InventoryStatus.Kapot}">
-                                                <Setter Property="Background"
-                                                        Value="{DynamicResource StatusBubbleBroken}"/>
-                                            </DataTrigger>
-
-                                            <DataTrigger Binding="{Binding Status}"
-                                                         Value="{x:Static local:InventoryStatus.Overig1}">
-                                                <Setter Property="Background"
-                                                        Value="{DynamicResource StatusBubbleOther1}"/>
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Status}"
-                                                         Value="{x:Static local:InventoryStatus.Overig2}">
-                                                <Setter Property="Background"
-                                                        Value="{DynamicResource StatusBubbleOther1}"/>
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Status}"
-                                                         Value="{x:Static local:InventoryStatus.Overig3}">
-                                                <Setter Property="Background"
-                                                        Value="{DynamicResource StatusBubbleOther1}"/>
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Status}"
-                                                         Value="{x:Static local:InventoryStatus.Overig4}">
-                                                <Setter Property="Background"
-                                                        Value="{DynamicResource StatusBubbleOther1}"/>
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Status}"
-                                                         Value="{x:Static local:InventoryStatus.Overig5}">
-                                                <Setter Property="Background"
-                                                        Value="{DynamicResource StatusBubbleOther1}"/>
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Status}"
-                                                         Value="{x:Static local:InventoryStatus.Overig6}">
-                                                <Setter Property="Background"
-                                                        Value="{DynamicResource StatusBubbleOther1}"/>
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Status}"
-                                                         Value="{x:Static local:InventoryStatus.Overig7}">
-                                                <Setter Property="Background"
-                                                        Value="{DynamicResource StatusBubbleOther1}"/>
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Status}"
-                                                         Value="{x:Static local:InventoryStatus.Overig8}">
-                                                <Setter Property="Background"
-                                                        Value="{DynamicResource StatusBubbleOther1}"/>
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Status}"
-                                                         Value="{x:Static local:InventoryStatus.Overig9}">
-                                                <Setter Property="Background"
-                                                        Value="{DynamicResource StatusBubbleOther1}"/>
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Status}"
-                                                         Value="{x:Static local:InventoryStatus.Overig10}">
-                                                <Setter Property="Background"
-                                                        Value="{DynamicResource StatusBubbleOther1}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
+                                <Border.Background>
+                                    <Binding Path="Status.Brush"/>
+                                </Border.Background>
 
                                 <StackPanel Orientation="Horizontal">
-
                                     <TextBlock Text="{Binding StatusText}"
                                                FontSize="12"
                                                VerticalAlignment="Center"
@@ -482,6 +373,10 @@
 
                 <!-- Navigation -->
                 <StackPanel Grid.Row="1" Margin="0,16,0,0">
+                    <Button Style="{StaticResource NavItemStyle}" Click="ManageStatuses_Click">
+                        <TextBlock Text="Statussen beheren" VerticalAlignment="Center"/>
+                    </Button>
+
                     <Button Style="{StaticResource NavItemStyle}" Background="{DynamicResource PrimaryBrush}" Click="GenericButton_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="Alle Locaties" VerticalAlignment="Center"/>

@@ -10,7 +10,7 @@ namespace MeteriaalManagement
         public InventoryItem Item { get; }
         public bool IsDeleted { get; private set; }
 
-        public ItemDetailsWindow(InventoryItem item, IEnumerable<string> locations)
+        public ItemDetailsWindow(InventoryItem item, IEnumerable<string> locations, IEnumerable<InventoryStatus> statuses)
         {
             InitializeComponent();
             Item = item ?? throw new ArgumentNullException(nameof(item));
@@ -20,8 +20,8 @@ namespace MeteriaalManagement
                 LocationCombo.Items.Add(Item.Location);
             LocationCombo.SelectedItem = Item.Location;
 
-            // Populate status combobox from enum values
-            StatusCombo.ItemsSource = Enum.GetValues(typeof(InventoryStatus)).Cast<InventoryStatus>().ToList();
+            // Populate status combobox from the editable status collection
+            StatusCombo.ItemsSource = statuses.ToList();
             StatusCombo.SelectedItem = Item.Status;
         }
 

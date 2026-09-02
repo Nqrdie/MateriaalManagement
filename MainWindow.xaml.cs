@@ -14,29 +14,18 @@ using System.Text;
 
 namespace MeteriaalManagement
 {
-    public enum InventoryStatus
-    {
-        Beschikbaar = 0,
-        InOpslag = 1,
-        InGebruik = 2,
-        Bruikleen = 3,
-        Onderhoud = 4,
-        Kapot = 5,
-        Vermist = 6,
-        Overig1 = 7,
-        Overig2 = 8,
-        Overig3 = 9,
-        Overig4 = 10,
-        Overig5 = 11,
-        Overig6 = 12,
-        Overig7 = 13,
-        Overig8 = 14,
-        Overig9 = 15,
-        Overig10 = 16
-    }
-
     public partial class MainWindow : Window
     {
+        public ObservableCollection<InventoryStatus> Statuses { get; } = new()
+        {
+            InventoryStatus.InOpslag,
+            InventoryStatus.Beschikbaar,
+            InventoryStatus.InGebruik,
+            InventoryStatus.Bruikleen,
+            InventoryStatus.Onderhoud,
+            InventoryStatus.Kapot,
+            InventoryStatus.Vermist
+        };
         // Known locations used for navigation and dropdowns
         public ObservableCollection<string> Locations { get; } = new()
         {
@@ -60,7 +49,6 @@ namespace MeteriaalManagement
             new InventoryItem("Kevlar Helm", "KL-2000", InventoryStatus.Bruikleen, "Kazerne Alpha", "1004", 1, "Uitgeleend aan stagiair"),
             new InventoryItem("Kevlar Helm", "KL-2000", InventoryStatus.Vermist, "Kazerne Alpha", "1005", 1, "Vermist sinds 2025-11-01"),
             new InventoryItem("Kevlar Helm", "KL-2000", InventoryStatus.Kapot, "Kazerne Alpha", "1005", 1, "Beschoten met een .50"),
-            new InventoryItem("Kevlar Helm", "KL-2000", InventoryStatus.Overig1, "Kazerne Alpha", "1005", 1, "Niemand weet wat hier mee is gebeurd"),
         };
 
         private ICollectionView? _inventoryView;
@@ -236,7 +224,7 @@ namespace MeteriaalManagement
             if (border.DataContext is InventoryItem item)
             {
                 // Open item details window (editable + delete)
-                var dlg = new ItemDetailsWindow(item, Locations) { Owner = this };
+                var dlg = new ItemDetailsWindow(item, Locations, Statuses) { Owner = this };
                 dlg.ShowDialog();
 
                 // If deleted, remove from collection
@@ -337,7 +325,7 @@ namespace MeteriaalManagement
                         _inventoryView.SortDescriptions.Add(new SortDescription(nameof(InventoryItem.Location), ListSortDirection.Ascending));
                         break;
                     case 2:
-                        _inventoryView.SortDescriptions.Add(new SortDescription(nameof(InventoryItem.Status), ListSortDirection.Ascending));
+                        _inventoryView.SortDescriptions.Add(new SortDescription(nameof(InventoryItem.StatusSortKey), ListSortDirection.Ascending));
                         break;
                     default:
                         break;
@@ -345,6 +333,13 @@ namespace MeteriaalManagement
 
                 _inventoryView.Refresh();
             }
+        }
+
+        private void ManageStatuses_Click(object sender, RoutedEventArgs e)
+        {
+            var window = new StatusManagerWindow(Statuses) { Owner = this };
+            window.ShowDialog();
+            _inventoryView?.Refresh();
         }
 
         private void ShowPaklijstWindow(bool asBruikleen = false)
@@ -483,29 +478,10 @@ namespace MeteriaalManagement
 
         public string Name { get => _name; set { if (_name != value) { _name = value; RaisePropertyChanged(nameof(Name)); } } }
         public string Code { get => _code; set { if (_code != value) { _code = value; RaisePropertyChanged(nameof(Code)); } } }
-        public InventoryStatus Status { get => _status; set { if (_status != value) { _status = value; RaisePropertyChanged(nameof(Status)); RaisePropertyChanged(nameof(StatusText)); } } }
+        public InventoryStatus Status { get => _status; set { if (_status != value) { _status = value; RaisePropertyChanged(nameof(Status)); RaisePropertyChanged(nameof(StatusText)); RaisePropertyChanged(nameof(StatusSortKey)); } } }
+        public int StatusSortKey => Status?.Id ?? int.MaxValue;
 
-        public string StatusText => Status switch
-        {
-            InventoryStatus.InOpslag => "In opslag",
-            InventoryStatus.Beschikbaar => "Beschikbaar",
-            InventoryStatus.InGebruik => "In gebruik",
-            InventoryStatus.Onderhoud => "Onderhoud",
-            InventoryStatus.Bruikleen => "Bruikleen",
-            InventoryStatus.Vermist => "Vermist",
-            InventoryStatus.Kapot => "Kapot",
-            InventoryStatus.Overig1 => "Overig",
-            InventoryStatus.Overig2 => "Overig",
-            InventoryStatus.Overig3 => "Overig",
-            InventoryStatus.Overig4 => "Overig",
-            InventoryStatus.Overig5 => "Overig",
-            InventoryStatus.Overig6 => "Overig",
-            InventoryStatus.Overig7 => "Overig",
-            InventoryStatus.Overig8 => "Overig",
-            InventoryStatus.Overig9 => "Overig",
-            InventoryStatus.Overig10 => "Overig",
-            _ => "Onbekend"
-        };
+        public string StatusText => Status?.Name ?? "Onbekend";
 
         public string Location { get => _location; set { if (_location != value) { _location = value; RaisePropertyChanged(nameof(Location)); } } }
         public string Id { get => _id; set { if (_id != value) { _id = value; RaisePropertyChanged(nameof(Id)); } } }
