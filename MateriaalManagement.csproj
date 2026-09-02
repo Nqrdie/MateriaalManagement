@@ -6,12 +6,17 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>good.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <None Remove="Assets\Defensie_banner.png" />
     <None Remove="Assets\defensie_logo.jpg" />
     <None Remove="Assets\sgc_logo.jpg" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="good.ico" />
   </ItemGroup>
 
   <ItemGroup>
