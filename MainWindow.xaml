@@ -43,7 +43,7 @@
             <Setter Property="Height" Value="54"/>
             <Setter Property="Margin" Value="0,4"/>
             <Setter Property="Padding" Value="16,0"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="HorizontalContentAlignment" Value="Left"/>
@@ -66,7 +66,7 @@
         </Style>
 
         <Style x:Key="LocationTabStyle" TargetType="TabItem">
-            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="Padding" Value="20,0"/>
             <Setter Property="Margin" Value="0,0,10,0"/>
@@ -118,8 +118,8 @@
         </Style>
 
         <Style x:Key="SearchBoxStyle" TargetType="TextBox">
-            <Setter Property="Height" Value="48"/>
-            <Setter Property="Padding" Value="44,15,14,0"/>
+            <Setter Property="Padding" Value="35,10,14,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushCustom}"/>
@@ -140,6 +140,113 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsKeyboardFocusWithin" Value="True">
                                 <Setter TargetName="SearchBorder" Property="BorderBrush" Value="{DynamicResource BorderHoverBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ToolbarComboBoxItemStyle" TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource PrimaryBrush}"/>
+                    <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="ToolbarComboBoxStyle" TargetType="ComboBox">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushCustom}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="ItemContainerStyle" Value="{StaticResource ToolbarComboBoxItemStyle}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Border x:Name="ComboBoxBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10">
+                            <Grid>
+                                <ToggleButton x:Name="DropDownToggle"
+                                              Background="Transparent"
+                                              BorderThickness="0"
+                                              ClickMode="Press"
+                                              Foreground="{TemplateBinding Foreground}"
+                                              IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                    <ToggleButton.Template>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Border Background="{TemplateBinding Background}"
+                                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                                    BorderThickness="{TemplateBinding BorderThickness}">
+                                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                                  Content="{TemplateBinding Content}"
+                                                                  ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </ToggleButton.Template>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="30"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                                          Grid.Column="0"
+                                                          VerticalAlignment="Center"
+                                                          Content="{TemplateBinding SelectionBoxItem}"
+                                                          ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                                          TextElement.Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
+                                        <Path Width="10"
+                                              Height="6"
+                                              Grid.Column="1"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"
+                                              Data="M 0 0 L 5 5 L 10 0 Z"
+                                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
+                                    </Grid>
+                                </ToggleButton>
+                                <Popup x:Name="PART_Popup"
+                                       AllowsTransparency="True"
+                                       Focusable="False"
+                                       IsOpen="{TemplateBinding IsDropDownOpen}"
+                                        PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
+                                       Placement="Bottom"
+                                        Width="{Binding PlacementTarget.ActualWidth, RelativeSource={RelativeSource Self}}"
+                                       PopupAnimation="Slide">
+                                    <Border Margin="0,4,0,0"
+                                            Background="{DynamicResource SurfaceBrush}"
+                                            BorderBrush="{DynamicResource BorderBrushCustom}"
+                                            BorderThickness="1"
+                                            CornerRadius="8">
+                                        <ScrollViewer MaxHeight="300">
+                                            <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
+                                        </ScrollViewer>
+                                    </Border>
+                                </Popup>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="ComboBoxBorder"
+                                        Property="BorderBrush"
+                                        Value="{DynamicResource BorderHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ComboBoxBorder"
+                                        Property="BorderBrush"
+                                        Value="{DynamicResource BorderHoverBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -371,11 +478,35 @@
                     <TextBlock Text="Beheer en houd overzicht van je materieel." FontSize="14" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4,0,0"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <TextBox x:Name="SearchBox" HorizontalAlignment="Center" VerticalAlignment="Center" Width="310" Style="{StaticResource SearchBoxStyle}" Text="" />
-                    <Button Width="166" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}">
+                   
+                    <Button Width="150" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="＋" FontSize="20" Margin="0,0,5,0"/>
                             <TextBlock Text="Nieuw item" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Width="150" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="＋" FontSize="20" Margin="0,0,5,0"/>
+                            <TextBlock Text="Paklijst aanmaken" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Width="166" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="-" FontSize="20" Margin="0,0,5,0"/>
+                            <TextBlock Text="Paklijst indienen" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Width="166" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="＋" FontSize="20" Margin="0,0,5,0"/>
+                            <TextBlock Text="Nieuwe Bruikleen" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Width="166" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="-" FontSize="20" Margin="0,0,5,0"/>
+                            <TextBlock Text="Bruikleen indienen" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -427,13 +558,12 @@
             <Grid Grid.Row="2" VerticalAlignment="Center">
                 <TextBlock Text="Alle items" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <ComboBox Width="310" Height="42" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrushCustom}" Foreground="Black" Padding="12,0" SelectedIndex="0" SelectionChanged="ComboBox_SelectionChanged">
+                    <TextBox x:Name="SearchBox" Margin="0,0,20,0" HorizontalAlignment="Center" VerticalAlignment="Center" Width="310" Height="42" Style="{StaticResource SearchBoxStyle}" Text=""/>
+                    <ComboBox Width="200" Height="42" Style="{StaticResource ToolbarComboBoxStyle}" SelectedIndex="0" SelectionChanged="ComboBox_SelectionChanged">
                         <ComboBoxItem Content="Sorteren op: Naam (A-Z)" />
                         <ComboBoxItem Content="Sorteren op: Locatie"/>
                         <ComboBoxItem Content="Sorteren op: Status"/>
                     </ComboBox>
-                    <Button Width="46" Height="42" Margin="12,0,0,0" Background="{DynamicResource PrimaryBrush}" BorderThickness="0" Foreground="White" Content="▦" FontSize="18"/>
-                    <Button Width="46" Height="42" Margin="6,0,0,0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrushCustom}" Foreground="{DynamicResource TextBrush}" Content="☷" FontSize="18"/>
                 </StackPanel>
             </Grid>
 
