@@ -8,4 +8,16 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
 
+  <ItemGroup>
+    <None Remove="Assets\Defensie_banner.png" />
+    <None Remove="Assets\defensie_logo.jpg" />
+    <None Remove="Assets\sgc_logo.jpg" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\Defensie_banner.png" />
+    <Resource Include="Assets\defensie_logo.jpg" />
+    <Resource Include="Assets\sgc_logo.jpg" />
+  </ItemGroup>
+
 </Project>
