@@ -36,6 +36,8 @@
         <SolidColorBrush x:Key="StatusBubbleBroken" Color="DarkRed"/>
 
 
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
         <!-- ===== BASE STYLES ===== -->
         <Style TargetType="TextBlock">
             <Setter Property="FontFamily" Value="Segoe UI"/>
@@ -480,16 +482,16 @@
                         <TextBlock Text="▦" FontSize="32" Foreground="{DynamicResource PrimaryBrush}" Width="54" VerticalAlignment="Center"/>
                             <StackPanel>
                                 <TextBlock Text="Totaal items" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                <TextBlock Text="1.248" FontSize="25" Margin="0,4,0,0"/>
+                                <TextBlock Text="{Binding TotalCount}" FontSize="25" Margin="0,4,0,0"/>
                             </StackPanel>
                         </StackPanel>
                     </Grid>
                     <Grid>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="◉" FontSize="32" Foreground="{DynamicResource PrimaryBrush}" Width="54" VerticalAlignment="Center"/>
+                            <TextBlock Text="◉" FontSize="32" Foreground="{DynamicResource PrimaryBrush}" Width="54" VerticalAlignment="Center"/>
                             <StackPanel>
                                 <TextBlock Text="In gebruik" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                <TextBlock Text="842" FontSize="25" Margin="0,4,0,0"/>
+                                <TextBlock Text="{Binding InUseCount}" FontSize="25" Margin="0,4,0,0"/>
                             </StackPanel>
                         </StackPanel>
                     </Grid>
@@ -498,7 +500,7 @@
                         <TextBlock Text="✓" FontSize="32" Foreground="{DynamicResource PrimaryBrush}" Width="54" VerticalAlignment="Center"/>
                             <StackPanel>
                                 <TextBlock Text="Beschikbaar" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                <TextBlock Text="406" FontSize="25" Margin="0,4,0,0"/>
+                                <TextBlock Text="{Binding AvailableCount}" FontSize="25" Margin="0,4,0,0"/>
                             </StackPanel>
                         </StackPanel>
                     </Grid>
@@ -507,7 +509,7 @@
                         <TextBlock Text="⚒" FontSize="30" Foreground="{DynamicResource PrimaryBrush}" Width="54" VerticalAlignment="Center"/>
                             <StackPanel>
                                 <TextBlock Text="Onderhoud" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                <TextBlock Text="23" FontSize="25" Margin="0,4,0,0"/>
+                                <TextBlock Text="{Binding MaintenanceCount}" FontSize="25" Margin="0,4,0,0"/>
                             </StackPanel>
                         </StackPanel>
                     </Grid>

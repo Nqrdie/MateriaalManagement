@@ -16,7 +16,7 @@ using System.Collections.Specialized;
 
 namespace MeteriaalManagement
 {
-    public partial class MainWindow : Window
+    public partial class MainWindow : Window, INotifyPropertyChanged
     {
         public ObservableCollection<InventoryStatus> Statuses { get; } = new()
         {
@@ -60,6 +60,17 @@ namespace MeteriaalManagement
 
         private readonly string _localFolder;
         private readonly string _localJsonFile;
+
+        // Statistics backing fields
+        private int _totalCount;
+        private int _inUseCount;
+        private int _availableCount;
+        private int _maintenanceCount;
+
+        public int TotalCount { get => _totalCount; private set { if (_totalCount != value) { _totalCount = value; RaisePropertyChanged(nameof(TotalCount)); } } }
+        public int InUseCount { get => _inUseCount; private set { if (_inUseCount != value) { _inUseCount = value; RaisePropertyChanged(nameof(InUseCount)); } } }
+        public int AvailableCount { get => _availableCount; private set { if (_availableCount != value) { _availableCount = value; RaisePropertyChanged(nameof(AvailableCount)); } } }
+        public int MaintenanceCount { get => _maintenanceCount; private set { if (_maintenanceCount != value) { _maintenanceCount = value; RaisePropertyChanged(nameof(MaintenanceCount)); } } }
 
         public MainWindow()
         {
@@ -111,6 +122,10 @@ namespace MeteriaalManagement
                 _itemsControl.PreviewMouseLeftButtonUp -= ItemsControl_PreviewMouseLeftButtonUp;
                 _itemsControl.PreviewMouseLeftButtonUp += ItemsControl_PreviewMouseLeftButtonUp;
             }
+
+            UpdateStatistics();
+            // Keep initial location button highlight consistent (XAML had Alle Locaties highlighted by default)
+            RefreshLocationButtonHighlights();
         }
 
         private void InventoryItems_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -130,6 +145,7 @@ namespace MeteriaalManagement
             }
 
             SaveInventoryToLocalJson();
+            UpdateStatistics();
         }
 
         private void SubscribeToItemChanges(InventoryItem item)
@@ -142,6 +158,34 @@ namespace MeteriaalManagement
         {
             // Persist whenever an item property changes
             SaveInventoryToLocalJson();
+            UpdateStatistics();
+        }
+
+        private void UpdateStatistics()
+        {
+            TotalCount = InventoryItems.Count;
+            InUseCount = InventoryItems.Count(i => i.Status == InventoryStatus.InGebruik);
+            AvailableCount = InventoryItems.Count(i => i.Status == InventoryStatus.Beschikbaar);
+            MaintenanceCount = InventoryItems.Count(i => i.Status == InventoryStatus.Onderhoud);
+        }
+
+        private void RefreshLocationButtonHighlights()
+        {
+            // Highlight the button that matches current _locationFilter; if null, highlight "Alle Locaties" button.
+            foreach (var btn in FindVisualChildren<Button>(this))
+            {
+                var txt = ExtractButtonText(btn)?.Trim() ?? string.Empty;
+                var primaryBrush = TryFindResource("PrimaryBrush") as Brush;
+                if (string.IsNullOrEmpty(txt)) continue;
+
+                bool isSelected;
+                if (string.IsNullOrEmpty(_locationFilter))
+                    isSelected = txt.Equals("Alle Locaties", StringComparison.OrdinalIgnoreCase);
+                else
+                    isSelected = txt.Equals(_locationFilter, StringComparison.OrdinalIgnoreCase);
+
+                btn.Background = isSelected ? (primaryBrush ?? Brushes.Transparent) : Brushes.Transparent;
+            }
         }
 
         private void SearchBox_TextChanged(object? sender, TextChangedEventArgs e)
@@ -216,11 +260,13 @@ namespace MeteriaalManagement
             {
                 _locationFilter = null;
                 _inventoryView?.Refresh();
+                RefreshLocationButtonHighlights();
                 return;
             }
 
             _locationFilter = text;
             _inventoryView?.Refresh();
+            RefreshLocationButtonHighlights();
         }
 
         private void ShowAddItemWindow()
@@ -245,6 +291,7 @@ namespace MeteriaalManagement
 
                 // Persist immediately
                 SaveInventoryToLocalJson();
+                UpdateStatistics();
             }
         }
 
@@ -413,6 +460,7 @@ namespace MeteriaalManagement
 
             // Persist any status changes made in paklijst window
             SaveInventoryToLocalJson();
+            UpdateStatistics();
         }
 
         private void ImportReturnedPaklijst()
@@ -649,6 +697,13 @@ namespace MeteriaalManagement
         }
 
         #endregion
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        private void RaisePropertyChanged(string prop)
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(prop));
+        }
     }
 
     public sealed class InventoryItem : INotifyPropertyChanged
@@ -660,6 +715,7 @@ namespace MeteriaalManagement
         private string _id;
         private int _quantity;
         private string _description;
+        private bool _inPaklijst;
 
         public string Name { get => _name; set { if (_name != value) { _name = value; RaisePropertyChanged(nameof(Name)); } } }
         public string Code { get => _code; set { if (_code != value) { _code = value; RaisePropertyChanged(nameof(Code)); } } }
@@ -672,6 +728,9 @@ namespace MeteriaalManagement
         public string Id { get => _id; set { if (_id != value) { _id = value; RaisePropertyChanged(nameof(Id)); } } }
         public int Quantity { get => _quantity; set { if (_quantity != value) { _quantity = value; RaisePropertyChanged(nameof(Quantity)); } } }
         public string Description { get => _description; set { if (_description != value) { _description = value; RaisePropertyChanged(nameof(Description)); } } }
+
+        // New: whether this item is currently selected for a paklijst/bruikleen in UI
+        public bool InPaklijst { get => _inPaklijst; set { if (_inPaklijst != value) { _inPaklijst = value; RaisePropertyChanged(nameof(InPaklijst)); } } }
 
         // Simple icon indicator based on first letter of Name or Code
         public string Icon => !string.IsNullOrWhiteSpace(Name) ? Name.Substring(0, 1).ToUpperInvariant() : (!string.IsNullOrWhiteSpace(Code) ? Code.Substring(0, 1).ToUpperInvariant() : "•");
@@ -692,6 +751,7 @@ namespace MeteriaalManagement
             _id = id;
             _quantity = quantity;
             _description = description;
+            _inPaklijst = false;
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;
