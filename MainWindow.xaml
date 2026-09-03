@@ -451,26 +451,14 @@
                             <TextBlock Text="Nieuw item" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-
                     <Button Width="150" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="GenericButton_Click">
                         <StackPanel Orientation="Horizontal">
-<<<<<<< Updated upstream
                             <TextBlock Text="Paklijst" VerticalAlignment="Center"/>
-=======
-                            <TextBlock Text="☰" FontSize="16" Margin="0,0,8,0"/>
-                            <TextBlock Text="Paklijst menu" VerticalAlignment="Center"/>
->>>>>>> Stashed changes
                         </StackPanel>
                     </Button>
-
                     <Button Width="166" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="GenericButton_Click">
                         <StackPanel Orientation="Horizontal">
-<<<<<<< Updated upstream
                             <TextBlock Text="Bruikleen" VerticalAlignment="Center"/>
-=======
-                            <TextBlock Text="☰" FontSize="16" Margin="0,0,8,0"/>
-                            <TextBlock Text="Bruikleen menu" VerticalAlignment="Center"/>
->>>>>>> Stashed changes
                         </StackPanel>
                     </Button>
 
@@ -492,7 +480,7 @@
                         <TextBlock Text="▦" FontSize="32" Foreground="{DynamicResource PrimaryBrush}" Width="54" VerticalAlignment="Center"/>
                             <StackPanel>
                                 <TextBlock Text="Totaal items" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                <TextBlock Text="{Binding TotalItems, StringFormat={}{0:N0}}" FontSize="25" Margin="0,4,0,0"/>
+                                <TextBlock Text="1.248" FontSize="25" Margin="0,4,0,0"/>
                             </StackPanel>
                         </StackPanel>
                     </Grid>
@@ -501,7 +489,7 @@
                         <TextBlock Text="◉" FontSize="32" Foreground="{DynamicResource PrimaryBrush}" Width="54" VerticalAlignment="Center"/>
                             <StackPanel>
                                 <TextBlock Text="In gebruik" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                <TextBlock Text="{Binding InUseCount, StringFormat={}{0:N0}}" FontSize="25" Margin="0,4,0,0"/>
+                                <TextBlock Text="842" FontSize="25" Margin="0,4,0,0"/>
                             </StackPanel>
                         </StackPanel>
                     </Grid>
@@ -510,7 +498,7 @@
                         <TextBlock Text="✓" FontSize="32" Foreground="{DynamicResource PrimaryBrush}" Width="54" VerticalAlignment="Center"/>
                             <StackPanel>
                                 <TextBlock Text="Beschikbaar" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                <TextBlock Text="{Binding AvailableCount, StringFormat={}{0:N0}}" FontSize="25" Margin="0,4,0,0"/>
+                                <TextBlock Text="406" FontSize="25" Margin="0,4,0,0"/>
                             </StackPanel>
                         </StackPanel>
                     </Grid>
@@ -519,7 +507,7 @@
                         <TextBlock Text="⚒" FontSize="30" Foreground="{DynamicResource PrimaryBrush}" Width="54" VerticalAlignment="Center"/>
                             <StackPanel>
                                 <TextBlock Text="Onderhoud" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                <TextBlock Text="{Binding MaintenanceCount, StringFormat={}{0:N0}}" FontSize="25" Margin="0,4,0,0"/>
+                                <TextBlock Text="23" FontSize="25" Margin="0,4,0,0"/>
                             </StackPanel>
                         </StackPanel>
                     </Grid>

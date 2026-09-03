@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+﻿using System.Collections.Generic;
+using System.ComponentModel;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Windows;
@@ -12,15 +13,11 @@ using System.Text;
 using System.Text.Json;
 using System;
 using System.Collections.Specialized;
-using System.Collections.Generic;
 
 namespace MeteriaalManagement
 {
-    public partial class MainWindow : Window, INotifyPropertyChanged
+    public partial class MainWindow : Window
     {
-        public event PropertyChangedEventHandler? PropertyChanged;
-        private void RaisePropertyChanged(string prop) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(prop));
-
         public ObservableCollection<InventoryStatus> Statuses { get; } = new()
         {
             InventoryStatus.InOpslag,
@@ -64,19 +61,6 @@ namespace MeteriaalManagement
         private readonly string _localFolder;
         private readonly string _localJsonFile;
 
-        // Live stats
-        private int _totalItems;
-        public int TotalItems { get => _totalItems; private set { if (_totalItems != value) { _totalItems = value; RaisePropertyChanged(nameof(TotalItems)); } } }
-
-        private int _inUseCount;
-        public int InUseCount { get => _inUseCount; private set { if (_inUseCount != value) { _inUseCount = value; RaisePropertyChanged(nameof(InUseCount)); } } }
-
-        private int _availableCount;
-        public int AvailableCount { get => _availableCount; private set { if (_availableCount != value) { _availableCount = value; RaisePropertyChanged(nameof(AvailableCount)); } } }
-
-        private int _maintenanceCount;
-        public int MaintenanceCount { get => _maintenanceCount; private set { if (_maintenanceCount != value) { _maintenanceCount = value; RaisePropertyChanged(nameof(MaintenanceCount)); } } }
-
         public MainWindow()
         {
             _localFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MateriaalManagement");
@@ -102,9 +86,6 @@ namespace MeteriaalManagement
 
             // Load local JSON if present
             LoadInventoryFromLocalJson();
-
-            // ensure counts reflect loaded data
-            UpdateCounts();
 
             // Find the ItemsControl that shows the cards
             _itemsControl = FindVisualChildren<ItemsControl>(this).FirstOrDefault(ic => ic.ItemsSource == InventoryItems)
@@ -149,9 +130,6 @@ namespace MeteriaalManagement
             }
 
             SaveInventoryToLocalJson();
-
-            // Update the live stats whenever collection changes
-            UpdateCounts();
         }
 
         private void SubscribeToItemChanges(InventoryItem item)
@@ -164,19 +142,6 @@ namespace MeteriaalManagement
         {
             // Persist whenever an item property changes
             SaveInventoryToLocalJson();
-
-            // Update stats when e.g. Status/Location/Quantity change
-            UpdateCounts();
-        }
-
-        private void UpdateCounts()
-        {
-            TotalItems = InventoryItems.Count;
-
-            // compare by status name for robustness in case Status instances differ
-            InUseCount = InventoryItems.Count(i => string.Equals(i.Status?.Name, InventoryStatus.InGebruik.Name, StringComparison.OrdinalIgnoreCase));
-            AvailableCount = InventoryItems.Count(i => string.Equals(i.Status?.Name, InventoryStatus.Beschikbaar.Name, StringComparison.OrdinalIgnoreCase));
-            MaintenanceCount = InventoryItems.Count(i => string.Equals(i.Status?.Name, InventoryStatus.Onderhoud.Name, StringComparison.OrdinalIgnoreCase));
         }
 
         private void SearchBox_TextChanged(object? sender, TextChangedEventArgs e)
@@ -204,17 +169,27 @@ namespace MeteriaalManagement
                 return;
             }
 
-            // open paklijst menu (window)
-            if (text.Contains("Paklijst menu", StringComparison.OrdinalIgnoreCase) || (text.Contains("Paklijst", StringComparison.OrdinalIgnoreCase) && !text.Contains("indienen", StringComparison.OrdinalIgnoreCase)))
+            if (text.Contains("Paklijst aanmaken", StringComparison.OrdinalIgnoreCase))
             {
                 ShowPaklijstWindow();
                 return;
             }
 
-            // open bruikleen menu (separate window now)
-            if (text.Contains("Bruikleen menu", StringComparison.OrdinalIgnoreCase) || (text.Contains("Bruikleen", StringComparison.OrdinalIgnoreCase) && !text.Contains("indienen", StringComparison.OrdinalIgnoreCase)))
+            if (text.Contains("Paklijst indienen", StringComparison.OrdinalIgnoreCase))
             {
-                ShowBruikleenWindow();
+                ImportReturnedPaklijst();
+                return;
+            }
+
+            if (text.Contains("Nieuwe Bruikleen", StringComparison.OrdinalIgnoreCase))
+            {
+                ShowPaklijstWindow(asBruikleen: true);
+                return;
+            }
+
+            if (text.Contains("Bruikleen indienen", StringComparison.OrdinalIgnoreCase))
+            {
+                ImportReturnedPaklijst();
                 return;
             }
 
@@ -432,16 +407,12 @@ namespace MeteriaalManagement
 
         private void ShowPaklijstWindow(bool asBruikleen = false)
         {
-            var dlg = new PaklijstWindow(InventoryItems, Locations, Statuses, asBruikleen) { Owner = this };
+            var dlg = new PaklijstWindow(InventoryItems, asBruikleen) { Owner = this };
             dlg.ShowDialog();
             _inventoryView?.Refresh();
-            SaveInventoryToLocalJson();
-        }
 
-        private void ShowBruikleenWindow()
-        {
-            // Reuse the existing PaklijstWindow in "bruikleen" mode to avoid requiring a separate BruikleenWindow class.
-            ShowPaklijstWindow(asBruikleen: true);
+            // Persist any status changes made in paklijst window
+            SaveInventoryToLocalJson();
         }
 
         private void ImportReturnedPaklijst()
@@ -689,7 +660,6 @@ namespace MeteriaalManagement
         private string _id;
         private int _quantity;
         private string _description;
-        private bool _inPaklijst;
 
         public string Name { get => _name; set { if (_name != value) { _name = value; RaisePropertyChanged(nameof(Name)); } } }
         public string Code { get => _code; set { if (_code != value) { _code = value; RaisePropertyChanged(nameof(Code)); } } }
@@ -702,18 +672,6 @@ namespace MeteriaalManagement
         public string Id { get => _id; set { if (_id != value) { _id = value; RaisePropertyChanged(nameof(Id)); } } }
         public int Quantity { get => _quantity; set { if (_quantity != value) { _quantity = value; RaisePropertyChanged(nameof(Quantity)); } } }
         public string Description { get => _description; set { if (_description != value) { _description = value; RaisePropertyChanged(nameof(Description)); } } }
-
-        // New: track whether item is currently part of a paklijst (or bruikleen)
-        public bool InPaklijst
-        {
-            get => _inPaklijst;
-            set
-            {
-                if (_inPaklijst == value) return;
-                _inPaklijst = value;
-                RaisePropertyChanged(nameof(InPaklijst));
-            }
-        }
 
         // Simple icon indicator based on first letter of Name or Code
         public string Icon => !string.IsNullOrWhiteSpace(Name) ? Name.Substring(0, 1).ToUpperInvariant() : (!string.IsNullOrWhiteSpace(Code) ? Code.Substring(0, 1).ToUpperInvariant() : "•");
@@ -734,7 +692,6 @@ namespace MeteriaalManagement
             _id = id;
             _quantity = quantity;
             _description = description;
-            _inPaklijst = false;
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;

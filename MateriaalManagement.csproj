@@ -20,11 +20,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="PdfSharpCore" Version="1.3.67" />
-    <PackageReference Include="Spire.XLS" Version="16.8.2" />
-  </ItemGroup>
-
-  <ItemGroup>
     <Resource Include="Assets\Defensie_banner.png" />
     <Resource Include="Assets\defensie_logo.jpg" />
     <Resource Include="Assets\sgc_logo.jpg" />
