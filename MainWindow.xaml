@@ -1,4 +1,4 @@
-﻿<Window x:Class="MeteriaalManagement.MainWindow"
+<Window x:Class="MeteriaalManagement.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:MeteriaalManagement"
@@ -134,7 +134,7 @@
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10">
                             <Grid>
-                                <TextBlock Text="⌕" FontSize="24" Foreground="{DynamicResource MutedTextBrush}"
+                        <TextBlock Text="⌕" FontSize="24" Foreground="{DynamicResource MutedTextBrush}"
                                            VerticalAlignment="Center" Margin="14,0,0,3"/>
                                 <ScrollViewer x:Name="PART_ContentHost" Margin="0"/>
                             </Grid>
@@ -453,26 +453,12 @@
                     </Button>
                     <Button Width="150" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="GenericButton_Click">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="＋" FontSize="20" Margin="0,0,5,0"/>
-                            <TextBlock Text="Paklijst aanmaken" VerticalAlignment="Center"/>
+                            <TextBlock Text="Paklijst" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                     <Button Width="166" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="GenericButton_Click">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="-" FontSize="20" Margin="0,0,5,0"/>
-                            <TextBlock Text="Paklijst indienen" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Width="166" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="GenericButton_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="＋" FontSize="20" Margin="0,0,5,0"/>
-                            <TextBlock Text="Nieuwe Bruikleen" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Width="166" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="GenericButton_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="-" FontSize="20" Margin="0,0,5,0"/>
-                            <TextBlock Text="Bruikleen indienen" VerticalAlignment="Center"/>
+                            <TextBlock Text="Bruikleen" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
 
@@ -491,7 +477,7 @@
                 <UniformGrid Columns="4">
                     <Grid>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="▦" FontSize="32" Foreground="{DynamicResource PrimaryBrush}" Width="54" VerticalAlignment="Center"/>
+                        <TextBlock Text="▦" FontSize="32" Foreground="{DynamicResource PrimaryBrush}" Width="54" VerticalAlignment="Center"/>
                             <StackPanel>
                                 <TextBlock Text="Totaal items" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                 <TextBlock Text="1.248" FontSize="25" Margin="0,4,0,0"/>
@@ -500,7 +486,7 @@
                     </Grid>
                     <Grid>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="◉" FontSize="32" Foreground="{DynamicResource PrimaryBrush}" Width="54" VerticalAlignment="Center"/>
+                        <TextBlock Text="◉" FontSize="32" Foreground="{DynamicResource PrimaryBrush}" Width="54" VerticalAlignment="Center"/>
                             <StackPanel>
                                 <TextBlock Text="In gebruik" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                 <TextBlock Text="842" FontSize="25" Margin="0,4,0,0"/>
@@ -509,7 +495,7 @@
                     </Grid>
                     <Grid>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="✓" FontSize="32" Foreground="{DynamicResource PrimaryBrush}" Width="54" VerticalAlignment="Center"/>
+                        <TextBlock Text="✓" FontSize="32" Foreground="{DynamicResource PrimaryBrush}" Width="54" VerticalAlignment="Center"/>
                             <StackPanel>
                                 <TextBlock Text="Beschikbaar" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                 <TextBlock Text="406" FontSize="25" Margin="0,4,0,0"/>
@@ -518,7 +504,7 @@
                     </Grid>
                     <Grid>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="⚒" FontSize="30" Foreground="{DynamicResource PrimaryBrush}" Width="54" VerticalAlignment="Center"/>
+                        <TextBlock Text="⚒" FontSize="30" Foreground="{DynamicResource PrimaryBrush}" Width="54" VerticalAlignment="Center"/>
                             <StackPanel>
                                 <TextBlock Text="Onderhoud" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                 <TextBlock Text="23" FontSize="25" Margin="0,4,0,0"/>
