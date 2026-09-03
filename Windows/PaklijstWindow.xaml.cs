@@ -1,10 +1,12 @@
 using System;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using Microsoft.Win32;
 
 namespace MeteriaalManagement
@@ -17,17 +19,59 @@ namespace MeteriaalManagement
         private readonly ObservableCollection<InventoryItem> _availableItems = new();
         private readonly ObservableCollection<InventoryItem> _paklijstItems = new();
 
+        private ICollectionView? _availableView;
+        private string _searchText = string.Empty;
+
         public PaklijstWindow(ObservableCollection<InventoryItem> allItems, bool asBruikleen = false)
         {
             InitializeComponent();
             _allItems = allItems ?? throw new ArgumentNullException(nameof(allItems));
             _asBruikleen = asBruikleen;
 
-            // Fill lists using the same InventoryItem instances for live updates
+            // Clear any previous UI-only flags
+            foreach (var i in _allItems)
+                i.InPaklijst = false;
+
             RefreshLists();
 
             AvailableList.ItemsSource = _availableItems;
             PaklijstList.ItemsSource = _paklijstItems;
+
+            _availableView = CollectionViewSource.GetDefaultView(_availableItems);
+            if (_availableView is not null)
+                _availableView.Filter = AvailableFilter;
+
+            Closed -= PaklijstWindow_Closed;
+            Closed += PaklijstWindow_Closed;
+
+            if (_asBruikleen)
+                Title = "Nieuwe bruikleen";
+        }
+
+        private void PaklijstWindow_Closed(object? sender, EventArgs e)
+        {
+            foreach (var it in _paklijstItems.ToList())
+                it.InPaklijst = false;
+            _paklijstItems.Clear();
+            RefreshLists();
+        }
+
+        private bool AvailableFilter(object obj)
+        {
+            if (obj is not InventoryItem it) return false;
+
+            if (it.Status != InventoryStatus.Beschikbaar && !it.InPaklijst)
+                return false;
+
+            if (string.IsNullOrEmpty(_searchText))
+                return true;
+
+            var q = _searchText;
+            return (it.Name?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
+                   || (it.Code?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
+                   || (it.Location?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
+                   || (it.Id?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
+                   || (it.Description?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false);
         }
 
         private void RefreshLists()
@@ -37,56 +81,57 @@ namespace MeteriaalManagement
 
             foreach (var it in _allItems)
             {
-                // Available = Beschikbaar and not already marked in paklijst
                 if (it.Status == InventoryStatus.Beschikbaar && !it.InPaklijst)
                     _availableItems.Add(it);
 
                 if (it.InPaklijst)
                     _paklijstItems.Add(it);
             }
+
+            _availableView?.Refresh();
         }
 
-        private void AddSelectedToPaklijst()
+        private void AddToPaklijst(InventoryItem sel)
         {
-            var sel = AvailableList.SelectedItem as InventoryItem;
-            if (sel is null)
-                return;
-
+            if (sel is null) return;
             sel.InPaklijst = true;
-            // add to paklijst view
             if (!_paklijstItems.Contains(sel))
                 _paklijstItems.Add(sel);
             _availableItems.Remove(sel);
+            _availableView?.Refresh();
         }
 
-        private void RemoveSelectedFromPaklijst()
+        private void RemoveFromPaklijst(InventoryItem sel)
         {
-            var sel = PaklijstList.SelectedItem as InventoryItem;
-            if (sel is null)
-                return;
-
+            if (sel is null) return;
             sel.InPaklijst = false;
             if (!_availableItems.Contains(sel) && sel.Status == InventoryStatus.Beschikbaar)
                 _availableItems.Add(sel);
             _paklijstItems.Remove(sel);
+            _availableView?.Refresh();
+        }
+
+        private void AddSelectedToPaklijst()
+        {
+            var selected = AvailableList.SelectedItems.Cast<InventoryItem>().ToList();
+            foreach (var s in selected) AddToPaklijst(s);
+        }
+
+        private void RemoveSelectedFromPaklijst()
+        {
+            var selected = PaklijstList.SelectedItems.Cast<InventoryItem>().ToList();
+            foreach (var s in selected) RemoveFromPaklijst(s);
         }
 
         private void AddButton_Click(object sender, RoutedEventArgs e) => AddSelectedToPaklijst();
-
         private void RemoveButton_Click(object sender, RoutedEventArgs e) => RemoveSelectedFromPaklijst();
-
         private void AvailableList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e) => AddSelectedToPaklijst();
-
         private void PaklijstList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e) => RemoveSelectedFromPaklijst();
 
         private void ClearButton_Click(object sender, RoutedEventArgs e)
         {
-            // Clear selected items in paklijst (unmark them)
             var items = _paklijstItems.ToList();
-            foreach (var it in items)
-            {
-                it.InPaklijst = false;
-            }
+            foreach (var it in items) it.InPaklijst = false;
             RefreshLists();
         }
 
@@ -110,9 +155,8 @@ namespace MeteriaalManagement
             try
             {
                 var sb = new StringBuilder();
-                // Header: Id,Name,Code,Status,Quantity,Location,Description
                 sb.AppendLine("Id,Name,Code,Status,Quantity,Location,Description");
-                foreach (var it in _paklijstItems)
+                foreach (var it in _paklijstItems.ToList())
                 {
                     var fields = new[]
                     {
@@ -126,9 +170,19 @@ namespace MeteriaalManagement
                     };
                     sb.AppendLine(string.Join(",", fields));
 
-                    // If exporting as bruikleen, set their status to Bruikleen now
                     if (_asBruikleen)
+                    {
+                        // Exporting as bruikleen -> set status to Bruikleen
                         it.Status = InventoryStatus.Bruikleen;
+                    }
+                    else
+                    {
+                        // Exporting a normal paklijst -> mark items as In gebruik so they won't be available for next paklijst
+                        it.Status = InventoryStatus.InGebruik;
+                    }
+
+                    // clear temporary selection flag
+                    it.InPaklijst = false;
                 }
 
                 File.WriteAllText(sfd.FileName, sb.ToString(), Encoding.UTF8);
@@ -151,7 +205,6 @@ namespace MeteriaalManagement
 
         private void ImportButton_Click(object sender, RoutedEventArgs e)
         {
-            // allow user to import a returned paklijst (CSV) and mark items Beschikbaar
             var ofd = new OpenFileDialog
             {
                 Filter = "CSV files (*.csv)|*.csv|All files (*.*)|*.*",
@@ -192,7 +245,6 @@ namespace MeteriaalManagement
             }
         }
 
-        // CSV parser copied to match MainWindow Import expectations
         private static string[] ParseCsvLine(string line)
         {
             var result = new System.Collections.Generic.List<string>();
@@ -227,9 +279,27 @@ namespace MeteriaalManagement
             return result.ToArray();
         }
 
-        private void CloseButton_Click(object sender, RoutedEventArgs e)
+        private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
+
+        private void PaklijstCheckBox_Checked(object sender, RoutedEventArgs e)
         {
-            Close();
+            if (sender is CheckBox cb && cb.DataContext is InventoryItem it)
+                AddToPaklijst(it);
+        }
+
+        private void PaklijstCheckBox_Unchecked(object sender, RoutedEventArgs e)
+        {
+            if (sender is CheckBox cb && cb.DataContext is InventoryItem it)
+                RemoveFromPaklijst(it);
+        }
+
+        private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (sender is TextBox tb)
+            {
+                _searchText = tb.Text?.Trim() ?? string.Empty;
+                _availableView?.Refresh();
+            }
         }
     }
 }

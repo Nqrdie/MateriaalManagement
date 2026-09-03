@@ -1,5 +1,4 @@
-﻿using System.Linq;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Text;
@@ -8,6 +7,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Data;
 using Microsoft.Win32;
+using System.Linq;
 
 namespace MeteriaalManagement
 {
@@ -110,6 +110,17 @@ namespace MeteriaalManagement
             }
 
             File.WriteAllText(sfd.FileName, sb.ToString(), Encoding.UTF8);
+
+            // Mark exported items as Bruikleen and clear temporary selection
+            foreach (var it in pakItems)
+            {
+                it.Status = InventoryStatus.Bruikleen;
+                it.InPaklijst = false;
+                _paklijstIds.Remove(it.Id);
+            }
+
+            _availableView.Refresh();
+
             MessageBox.Show("Bruikleen is opgeslagen als CSV.", "Export voltooid", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
@@ -193,6 +204,17 @@ namespace MeteriaalManagement
                 sb.AppendLine($"Datum bruikleen: {System.DateTime.Now:yyyy-MM-dd}");
 
                 File.WriteAllText(sfd.FileName, sb.ToString(), Encoding.UTF8);
+
+                // Mark exported items as Bruikleen and clear temporary selection
+                foreach (var it in items)
+                {
+                    it.Status = InventoryStatus.Bruikleen;
+                    it.InPaklijst = false;
+                    _paklijstIds.Remove(it.Id);
+                }
+
+                _availableView.Refresh();
+
                 MessageBox.Show("Bruikleen overeenkomst opgeslagen (tekstbestand).", "Gereed", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (System.Exception ex)
@@ -216,7 +238,7 @@ namespace MeteriaalManagement
                 {
                     _paklijstIds.Add(it.Id);
                     it.InPaklijst = true;
-                    it.Status = InventoryStatus.Bruikleen;
+                    // Do NOT change status here — only mark for the paklijst/bruikleen session
                 }
             }
 
@@ -236,7 +258,7 @@ namespace MeteriaalManagement
             {
                 _paklijstIds.Remove(it.Id);
                 it.InPaklijst = false;
-                it.Status = InventoryStatus.Beschikbaar;
+                // Do NOT change status here; removal is only from the temporary paklijst
             }
 
             _availableView.Refresh();
@@ -307,7 +329,7 @@ namespace MeteriaalManagement
                 if (!_paklijstIds.Contains(it.Id))
                     _paklijstIds.Add(it.Id);
                 it.InPaklijst = true;
-                it.Status = InventoryStatus.Bruikleen;
+                // Do NOT set status here
                 _availableView.Refresh();
             }
         }
@@ -318,7 +340,7 @@ namespace MeteriaalManagement
             {
                 if (_paklijstIds.Remove(it.Id))
                     it.InPaklijst = false;
-                it.Status = InventoryStatus.Beschikbaar;
+                // Do NOT set status here
                 _availableView.Refresh();
             }
         }
@@ -331,13 +353,13 @@ namespace MeteriaalManagement
                 {
                     _paklijstIds.Remove(item.Id);
                     item.InPaklijst = false;
-                    item.Status = InventoryStatus.Beschikbaar;
+                    // keep status unchanged
                 }
                 else
                 {
                     _paklijstIds.Add(item.Id);
                     item.InPaklijst = true;
-                    item.Status = InventoryStatus.Bruikleen;
+                    // keep status unchanged
                 }
                 _availableView.Refresh();
             }

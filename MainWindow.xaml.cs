@@ -203,41 +203,44 @@ namespace MeteriaalManagement
                 return;
 
             var text = ExtractButtonText(btn)?.Trim() ?? string.Empty;
-
             if (string.IsNullOrEmpty(text))
                 return;
 
-            if (text.Contains("Nieuw item", StringComparison.OrdinalIgnoreCase))
+            var txtLower = text.ToLowerInvariant();
+
+            // Primary actions
+            if (txtLower.Contains("nieuw item"))
             {
                 ShowAddItemWindow();
                 return;
             }
 
-            if (text.Contains("Paklijst aanmaken", StringComparison.OrdinalIgnoreCase))
+            // Header buttons: allow exact short labels ("Paklijst", "Bruikleen") as well as longer ones
+            if (txtLower == "paklijst" || txtLower.Contains("paklijst aanmaken"))
             {
                 ShowPaklijstWindow();
                 return;
             }
 
-            if (text.Contains("Paklijst indienen", StringComparison.OrdinalIgnoreCase))
+            if (txtLower.Contains("paklijst indienen"))
             {
                 ImportReturnedPaklijst();
                 return;
             }
 
-            if (text.Contains("Nieuwe Bruikleen", StringComparison.OrdinalIgnoreCase))
+            if (txtLower == "bruikleen" || txtLower.Contains("nieuwe bruikleen"))
             {
                 ShowPaklijstWindow(asBruikleen: true);
                 return;
             }
 
-            if (text.Contains("Bruikleen indienen", StringComparison.OrdinalIgnoreCase))
+            if (txtLower.Contains("bruikleen indienen"))
             {
                 ImportReturnedPaklijst();
                 return;
             }
 
-            if (text.Contains("Volledige spullendatalijst downloaden", StringComparison.OrdinalIgnoreCase) || text.Contains("Volledige_spullendatalijst", StringComparison.OrdinalIgnoreCase))
+            if (txtLower.Contains("volledige spullendatalijst downloaden") || txtLower.Contains("volledige_spullendatalijst"))
             {
                 ExportInventoryJsonToFile();
                 return;

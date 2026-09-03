@@ -12,7 +12,28 @@
         <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="12" BorderBrush="{DynamicResource BorderBrushCustom}" BorderThickness="1">
             <StackPanel>
                 <TextBlock Text="Beschikbare items" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <ListBox x:Name="AvailableList" DisplayMemberPath="Name" HorizontalContentAlignment="Stretch" Margin="0,0,0,8" MouseDoubleClick="AvailableList_MouseDoubleClick" />
+                <TextBox x:Name="SearchBox" Width="360" Height="28" Margin="0,0,0,8" TextChanged="SearchBox_TextChanged"/>
+                <ListView x:Name="AvailableList" HorizontalContentAlignment="Stretch" Margin="0,0,0,8" MouseDoubleClick="AvailableList_MouseDoubleClick" SelectionMode="Extended">
+                    <ListView.View>
+                        <GridView>
+                            <GridViewColumn Width="36">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox HorizontalAlignment="Center"
+                                                  IsChecked="{Binding InPaklijst, Mode=TwoWay}"
+                                                  Checked="PaklijstCheckBox_Checked"
+                                                  Unchecked="PaklijstCheckBox_Unchecked"/>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <GridViewColumn Header="ID" DisplayMemberBinding="{Binding Id}" Width="80"/>
+                            <GridViewColumn Header="Naam" DisplayMemberBinding="{Binding Name}" Width="220"/>
+                            <GridViewColumn Header="Code" DisplayMemberBinding="{Binding Code}" Width="120"/>
+                            <GridViewColumn Header="Locatie" DisplayMemberBinding="{Binding Location}" Width="120"/>
+                            <GridViewColumn Header="Aantal" DisplayMemberBinding="{Binding Quantity}" Width="60"/>
+                        </GridView>
+                    </ListView.View>
+                </ListView>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                     <Button x:Name="AddButton" Width="160" Height="36" Click="AddButton_Click">Toevoegen aan paklijst</Button>
                 </StackPanel>
@@ -30,7 +51,27 @@
         <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="12" BorderBrush="{DynamicResource BorderBrushCustom}" BorderThickness="1">
             <StackPanel>
                 <TextBlock Text="Items in paklijst" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <ListBox x:Name="PaklijstList" DisplayMemberPath="Name" HorizontalContentAlignment="Stretch" MouseDoubleClick="PaklijstList_MouseDoubleClick" />
+                <ListView x:Name="PaklijstList" HorizontalContentAlignment="Stretch" MouseDoubleClick="PaklijstList_MouseDoubleClick" SelectionMode="Extended">
+                    <ListView.View>
+                        <GridView>
+                            <GridViewColumn Width="36">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox HorizontalAlignment="Center"
+                                                  IsChecked="{Binding InPaklijst, Mode=TwoWay}"
+                                                  Checked="PaklijstCheckBox_Checked"
+                                                  Unchecked="PaklijstCheckBox_Unchecked"/>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <GridViewColumn Header="ID" DisplayMemberBinding="{Binding Id}" Width="80"/>
+                            <GridViewColumn Header="Naam" DisplayMemberBinding="{Binding Name}" Width="220"/>
+                            <GridViewColumn Header="Code" DisplayMemberBinding="{Binding Code}" Width="120"/>
+                            <GridViewColumn Header="Locatie" DisplayMemberBinding="{Binding Location}" Width="120"/>
+                            <GridViewColumn Header="Aantal" DisplayMemberBinding="{Binding Quantity}" Width="60"/>
+                        </GridView>
+                    </ListView.View>
+                </ListView>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                     <Button x:Name="RemoveButton" Width="160" Height="36" Click="RemoveButton_Click">Item verwijderen uit paklijst</Button>
                 </StackPanel>
