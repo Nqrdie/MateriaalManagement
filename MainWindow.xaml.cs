@@ -31,7 +31,6 @@ namespace MeteriaalManagement
         // Known locations used for navigation and dropdowns
         public ObservableCollection<string> Locations { get; } = new()
         {
-            "Kazerne Alpha",
             "X0.12",
             "X2.05 Kantoor P&I",
             "X2.13",
@@ -44,13 +43,6 @@ namespace MeteriaalManagement
 
         public ObservableCollection<InventoryItem> InventoryItems { get; } = new()
         {
-            new InventoryItem("Kevlar Helm", "KL-2000", InventoryStatus.InOpslag, "Kazerne Alpha", "1001", 1, "Standaard kevlar helm"),
-            new InventoryItem("Kevlar Helm", "KL-2000", InventoryStatus.Beschikbaar, "Kazerne Alpha", "1001", 1, "Standaard kevlar helm"),
-            new InventoryItem("Kevlar Helm", "KL-2000", InventoryStatus.InGebruik, "Kazerne Alpha", "1002", 1, "In gebruik door instructeur"),
-            new InventoryItem("Kevlar Helm", "KL-2000", InventoryStatus.Onderhoud, "Kazerne Alpha", "1003", 1, "Geeft kras aan"),
-            new InventoryItem("Kevlar Helm", "KL-2000", InventoryStatus.Bruikleen, "Kazerne Alpha", "1004", 1, "Uitgeleend aan stagiair"),
-            new InventoryItem("Kevlar Helm", "KL-2000", InventoryStatus.Vermist, "Kazerne Alpha", "1005", 1, "Vermist sinds 2025-11-01"),
-            new InventoryItem("Kevlar Helm", "KL-2000", InventoryStatus.Kapot, "Kazerne Alpha", "1005", 1, "Beschoten met een .50"),
         };
 
         private ICollectionView? _inventoryView;
@@ -239,6 +231,9 @@ namespace MeteriaalManagement
                 ImportReturnedPaklijst();
                 return;
             }
+
+            if (txtLower == "statussen beheren")
+                return;
 
             if (txtLower.Contains("volledige spullendatalijst downloaden") || txtLower.Contains("volledige_spullendatalijst"))
             {
@@ -599,7 +594,7 @@ namespace MeteriaalManagement
                 {
                     // find matching status by name
                     var status = Statuses.FirstOrDefault(s => s.Name == d.StatusName) ?? InventoryStatus.Beschikbaar;
-                    var item = new InventoryItem(d.Name, d.Code, status, string.IsNullOrWhiteSpace(d.Location) ? "Onbekend" : d.Location, d.Id ?? string.Empty, d.Quantity, d.Description ?? string.Empty);
+                    var item = new InventoryItem(d.Name ?? string.Empty, d.Code ?? string.Empty, status, string.IsNullOrWhiteSpace(d.Location) ? "Onbekend" : d.Location, d.Id ?? string.Empty, d.Quantity, d.Description ?? string.Empty);
                     InventoryItems.Add(item);
                     SubscribeToItemChanges(item);
                 }

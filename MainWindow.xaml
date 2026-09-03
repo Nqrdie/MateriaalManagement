@@ -108,7 +108,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="ButtonBorder" Background="{TemplateBinding Background}" CornerRadius="10">
+                        <Border x:Name="ButtonBorder" Background="{DynamicResource PrimaryBrush}" CornerRadius="10">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -375,9 +375,6 @@
 
                 <!-- Navigation -->
                 <StackPanel Grid.Row="1" Margin="0,16,0,0">
-                    <Button Style="{StaticResource NavItemStyle}" Click="ManageStatuses_Click">
-                        <TextBlock Text="Statussen beheren" VerticalAlignment="Center"/>
-                    </Button>
 
                     <Button Style="{StaticResource NavItemStyle}" Background="{DynamicResource PrimaryBrush}" Click="GenericButton_Click">
                         <StackPanel Orientation="Horizontal">
@@ -446,7 +443,11 @@
             <Grid Grid.Row="0">
                 <StackPanel VerticalAlignment="Center"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                   
+
+                    <Button Style="{StaticResource PrimaryButtonStyle}" Click="ManageStatuses_Click">
+                        <TextBlock Text="Statussen beheren" VerticalAlignment="Center"/>
+                    </Button>
+                    
                     <Button Width="150" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="GenericButton_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="＋" FontSize="20" Margin="0,0,5,0"/>
