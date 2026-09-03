@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.ComponentModel;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -11,6 +10,9 @@ using System.Windows.Media;
 using Microsoft.Win32;
 using System.IO;
 using System.Text;
+using System.Text.Json;
+using System;
+using System.Collections.Specialized;
 
 namespace MeteriaalManagement
 {
@@ -56,8 +58,14 @@ namespace MeteriaalManagement
         private string _searchText = string.Empty;
         private string? _locationFilter;
 
+        private readonly string _localFolder;
+        private readonly string _localJsonFile;
+
         public MainWindow()
         {
+            _localFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MateriaalManagement");
+            _localJsonFile = Path.Combine(_localFolder, "Volledige_spullendatalijst.json");
+
             InitializeComponent();
             DataContext = this;
 
@@ -69,6 +77,15 @@ namespace MeteriaalManagement
             // Prepare a view for filtering/sorting
             _inventoryView = CollectionViewSource.GetDefaultView(InventoryItems);
             _inventoryView.Filter = InventoryFilter;
+
+            // Subscribe to collection / item changes so we persist locally
+            InventoryItems.CollectionChanged -= InventoryItems_CollectionChanged;
+            InventoryItems.CollectionChanged += InventoryItems_CollectionChanged;
+            foreach (var it in InventoryItems)
+                SubscribeToItemChanges(it);
+
+            // Load local JSON if present
+            LoadInventoryFromLocalJson();
 
             // Find the ItemsControl that shows the cards
             _itemsControl = FindVisualChildren<ItemsControl>(this).FirstOrDefault(ic => ic.ItemsSource == InventoryItems)
@@ -94,6 +111,37 @@ namespace MeteriaalManagement
                 _itemsControl.PreviewMouseLeftButtonUp -= ItemsControl_PreviewMouseLeftButtonUp;
                 _itemsControl.PreviewMouseLeftButtonUp += ItemsControl_PreviewMouseLeftButtonUp;
             }
+        }
+
+        private void InventoryItems_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            // Subscribe to new items' PropertyChanged so we persist on changes
+            if (e.NewItems != null)
+            {
+                foreach (InventoryItem it in e.NewItems)
+                    SubscribeToItemChanges(it);
+            }
+
+            // Optionally unsubscribe removed items
+            if (e.OldItems != null)
+            {
+                foreach (InventoryItem it in e.OldItems)
+                    it.PropertyChanged -= Item_PropertyChanged;
+            }
+
+            SaveInventoryToLocalJson();
+        }
+
+        private void SubscribeToItemChanges(InventoryItem item)
+        {
+            item.PropertyChanged -= Item_PropertyChanged;
+            item.PropertyChanged += Item_PropertyChanged;
+        }
+
+        private void Item_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            // Persist whenever an item property changes
+            SaveInventoryToLocalJson();
         }
 
         private void SearchBox_TextChanged(object? sender, TextChangedEventArgs e)
@@ -145,6 +193,12 @@ namespace MeteriaalManagement
                 return;
             }
 
+            if (text.Contains("Volledige spullendatalijst downloaden", StringComparison.OrdinalIgnoreCase) || text.Contains("Volledige_spullendatalijst", StringComparison.OrdinalIgnoreCase))
+            {
+                ExportInventoryJsonToFile();
+                return;
+            }
+
             if (text == "▦")
             {
                 SetItemsPanelToWrapPanel();
@@ -188,6 +242,9 @@ namespace MeteriaalManagement
                 InventoryItems.Insert(0, newItem);
                 _inventoryView?.Refresh();
                 MessageBox.Show($"Nieuw item toegevoegd: {newItem.Name} (ID: {newItem.Id})", "Item toegevoegd", MessageBoxButton.OK, MessageBoxImage.Information);
+
+                // Persist immediately
+                SaveInventoryToLocalJson();
             }
         }
 
@@ -237,6 +294,9 @@ namespace MeteriaalManagement
                 }
 
                 _inventoryView?.Refresh();
+
+                // Persist after possible delete / edit
+                SaveInventoryToLocalJson();
             }
         }
 
@@ -340,6 +400,9 @@ namespace MeteriaalManagement
             var window = new StatusManagerWindow(Statuses) { Owner = this };
             window.ShowDialog();
             _inventoryView?.Refresh();
+
+            // Persist in case a status name/id changed (rare)
+            SaveInventoryToLocalJson();
         }
 
         private void ShowPaklijstWindow(bool asBruikleen = false)
@@ -347,6 +410,9 @@ namespace MeteriaalManagement
             var dlg = new PaklijstWindow(InventoryItems, asBruikleen) { Owner = this };
             dlg.ShowDialog();
             _inventoryView?.Refresh();
+
+            // Persist any status changes made in paklijst window
+            SaveInventoryToLocalJson();
         }
 
         private void ImportReturnedPaklijst()
@@ -383,6 +449,7 @@ namespace MeteriaalManagement
                 }
 
                 _inventoryView?.Refresh();
+                SaveInventoryToLocalJson();
                 MessageBox.Show("Paklijst ingelezen en items bijgewerkt.", "Import voltooid", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (System.Exception ex)
@@ -424,6 +491,124 @@ namespace MeteriaalManagement
             result.Add(sb.ToString());
             return result.ToArray();
         }
+
+        #region Local JSON persistence
+
+        private void EnsureLocalFolder()
+        {
+            try
+            {
+                if (!Directory.Exists(_localFolder))
+                    Directory.CreateDirectory(_localFolder);
+            }
+            catch
+            {
+                // ignore failures for now; export will still be available via SaveFileDialog
+            }
+        }
+
+        private void SaveInventoryToLocalJson()
+        {
+            try
+            {
+                EnsureLocalFolder();
+                var dto = InventoryItems.Select(i => new InventoryItemDto
+                {
+                    Name = i.Name,
+                    Code = i.Code,
+                    StatusName = i.Status?.Name ?? string.Empty,
+                    Location = i.Location,
+                    Id = i.Id,
+                    Quantity = i.Quantity,
+                    Description = i.Description
+                }).ToList();
+
+                var opts = new JsonSerializerOptions { WriteIndented = true };
+                var txt = JsonSerializer.Serialize(dto, opts);
+                File.WriteAllText(_localJsonFile, txt, Encoding.UTF8);
+            }
+            catch
+            {
+                // swallow IO errors silently; user can still export manually
+            }
+        }
+
+        private void LoadInventoryFromLocalJson()
+        {
+            try
+            {
+                if (!File.Exists(_localJsonFile)) return;
+
+                var txt = File.ReadAllText(_localJsonFile, Encoding.UTF8);
+                var dto = JsonSerializer.Deserialize<List<InventoryItemDto>>(txt);
+                if (dto is null) return;
+
+                InventoryItems.Clear();
+                foreach (var d in dto)
+                {
+                    // find matching status by name
+                    var status = Statuses.FirstOrDefault(s => s.Name == d.StatusName) ?? InventoryStatus.Beschikbaar;
+                    var item = new InventoryItem(d.Name, d.Code, status, string.IsNullOrWhiteSpace(d.Location) ? "Onbekend" : d.Location, d.Id ?? string.Empty, d.Quantity, d.Description ?? string.Empty);
+                    InventoryItems.Add(item);
+                    SubscribeToItemChanges(item);
+                }
+
+                _inventoryView?.Refresh();
+            }
+            catch
+            {
+                // ignore errors but don't crash UI
+            }
+        }
+
+        private void ExportInventoryJsonToFile()
+        {
+            var sfd = new SaveFileDialog
+            {
+                Filter = "JSON files (*.json)|*.json|All files (*.*)|*.*",
+                FileName = "Volledige_spullendatalijst.json",
+                Title = "Volledige spullendatalijst downloaden"
+            };
+
+            if (sfd.ShowDialog() != true)
+                return;
+
+            try
+            {
+                var dto = InventoryItems.Select(i => new InventoryItemDto
+                {
+                    Name = i.Name,
+                    Code = i.Code,
+                    StatusName = i.Status?.Name ?? string.Empty,
+                    Location = i.Location,
+                    Id = i.Id,
+                    Quantity = i.Quantity,
+                    Description = i.Description
+                }).ToList();
+
+                var opts = new JsonSerializerOptions { WriteIndented = true };
+                var txt = JsonSerializer.Serialize(dto, opts);
+                File.WriteAllText(sfd.FileName, txt, Encoding.UTF8);
+                MessageBox.Show("JSON export opgeslagen.", "Export voltooid", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (System.Exception ex)
+            {
+                MessageBox.Show($"Fout bij exporteren: {ex.Message}", "Fout", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private sealed class InventoryItemDto
+        {
+            public string? Name { get; set; }
+            public string? Code { get; set; }
+            public string? StatusName { get; set; }
+            public string? Location { get; set; }
+            public string? Id { get; set; }
+            public int Quantity { get; set; }
+            public string? Description { get; set; }
+        }
+
+        #endregion
 
         #region Visual tree helpers
 

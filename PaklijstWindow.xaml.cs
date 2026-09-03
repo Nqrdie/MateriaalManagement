@@ -4,12 +4,16 @@ using System.Windows;
 using Microsoft.Win32;
 using System.IO;
 using System.Text;
+using System.Windows.Input;
+using System.ComponentModel;
+using System.Windows.Data;
 
 namespace MeteriaalManagement
 {
     public partial class PaklijstWindow : Window
     {
         private ObservableCollection<InventoryItem> _items;
+        private ICollectionView _availableView;
         private bool _asBruikleen;
 
         public PaklijstWindow(ObservableCollection<InventoryItem> items, bool asBruikleen = false)
@@ -17,42 +21,48 @@ namespace MeteriaalManagement
             InitializeComponent();
             _items = items;
             _asBruikleen = asBruikleen;
-            ItemsList.ItemsSource = _items;
+
+            // Show only available items in the selectable list
+            _availableView = CollectionViewSource.GetDefaultView(_items);
+            _availableView.Filter = obj => (obj as InventoryItem)?.Status == InventoryStatus.Beschikbaar;
+
+            ItemsList.ItemsSource = _availableView;
             Title = asBruikleen ? "Nieuwe bruikleen / paklijst" : "Paklijst";
+
+            // Allow double-click to add/select an item
+            ItemsList.MouseDoubleClick -= ItemsList_MouseDoubleClick;
+            ItemsList.MouseDoubleClick += ItemsList_MouseDoubleClick;
         }
 
         private void ExportCsv_Click(object sender, RoutedEventArgs e)
         {
-            ExportCsv_Click(sender, e);
+            var selected = ItemsList.SelectedItems.Cast<InventoryItem>().ToList();
+            if (selected.Count == 0)
             {
-                var selected = ItemsList.SelectedItems.Cast<InventoryItem>().ToList();
-                if (selected.Count == 0)
-                {
-                    MessageBox.Show("Selecteer eerst items in de lijst (use Ctrl/Shift).", "Geen selectie", MessageBoxButton.OK, MessageBoxImage.Information);
-                    return;
-                }
-
-                var sfd = new SaveFileDialog
-                {
-                    Filter = "CSV files (*.csv)|*.csv|All files (*.*)|*.*",
-                    FileName = "paklijst.csv",
-                    Title = "Opslaan als CSV"
-                };
-
-                if (sfd.ShowDialog() != true)
-                    return;
-
-                var sb = new StringBuilder();
-                sb.AppendLine("Id,Name,Code,Description,Status,Location,Quantity");
-                foreach (var it in selected)
-                {
-                    string Escape(string v) => v?.Replace("\"", "\"\"") ?? "";
-                    sb.AppendLine($"\"{Escape(it.Id)}\",\"{Escape(it.Name)}\",\"{Escape(it.Code)}\",\"{Escape(it.Description)}\",\"{Escape(it.StatusText)}\",\"{Escape(it.Location)}\",\"{it.Quantity}\"");
-                }
-
-                File.WriteAllText(sfd.FileName, sb.ToString(), Encoding.UTF8);
-                MessageBox.Show("Paklijst is opgeslagen.", "Export voltooid", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("Selecteer eerst items in de lijst (use Ctrl/Shift).", "Geen selectie", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
             }
+
+            var sfd = new SaveFileDialog
+            {
+                Filter = "CSV files (*.csv)|*.csv|All files (*.*)|*.*",
+                FileName = "paklijst.csv",
+                Title = "Opslaan als CSV"
+            };
+
+            if (sfd.ShowDialog() != true)
+                return;
+
+            var sb = new StringBuilder();
+            sb.AppendLine("Id,Name,Code,Description,Status,Location,Quantity");
+            foreach (var it in selected)
+            {
+                string Escape(string v) => v?.Replace("\"", "\"\"") ?? "";
+                sb.AppendLine($"\"{Escape(it.Id)}\",\"{Escape(it.Name)}\",\"{Escape(it.Code)}\",\"{Escape(it.Description)}\",\"{Escape(it.StatusText)}\",\"{Escape(it.Location)}\",\"{it.Quantity}\"");
+            }
+
+            File.WriteAllText(sfd.FileName, sb.ToString(), Encoding.UTF8);
+            MessageBox.Show("Paklijst is opgeslagen.", "Export voltooid", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private void MarkAsTaken_Click(object sender, RoutedEventArgs e)
@@ -150,6 +160,18 @@ namespace MeteriaalManagement
         private void Close_Click(object sender, RoutedEventArgs e)
         {
             Close();
+        }
+
+        private void ItemsList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (ItemsList.SelectedItem is InventoryItem item)
+            {
+                // Ensure item is selected (adds to SelectedItems if single click selection mode)
+                if (!ItemsList.SelectedItems.Contains(item))
+                {
+                    ItemsList.SelectedItems.Add(item);
+                }
+            }
         }
     }
 }

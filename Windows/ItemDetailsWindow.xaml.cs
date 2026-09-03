@@ -8,33 +8,49 @@ namespace MeteriaalManagement
     public partial class ItemDetailsWindow : Window
     {
         public InventoryItem Item { get; }
+        private InventoryItem _editingItem;
         public bool IsDeleted { get; private set; }
 
         public ItemDetailsWindow(InventoryItem item, IEnumerable<string> locations, IEnumerable<InventoryStatus> statuses)
         {
             InitializeComponent();
             Item = item ?? throw new ArgumentNullException(nameof(item));
-            // DataContext is set in XAML root grid binding; ensure the location list and status list are populated
-            LocationCombo.ItemsSource = locations.ToList();
-            if (!LocationCombo.Items.Contains(Item.Location))
-                LocationCombo.Items.Add(Item.Location);
-            LocationCombo.SelectedItem = Item.Location;
 
-            // Populate status combobox from the editable status collection
+            // Create an in-memory copy for editing so changes are only committed on Save.
+            _editingItem = new InventoryItem(item.Name, item.Code, item.Status, item.Location, item.Id, item.Quantity, item.Description);
+
+            // Use the editing copy as DataContext so Cancel truly discards changes
+            DataContext = _editingItem;
+
+            // Populate location list and ensure current location is available
+            LocationCombo.ItemsSource = locations.ToList();
+            if (!LocationCombo.Items.Contains(_editingItem.Location))
+                LocationCombo.Items.Add(_editingItem.Location);
+            LocationCombo.SelectedItem = _editingItem.Location;
+
+            // Populate status combobox
             StatusCombo.ItemsSource = statuses.ToList();
-            StatusCombo.SelectedItem = Item.Status;
+            StatusCombo.SelectedItem = _editingItem.Status;
         }
 
         private void Save_Click(object sender, RoutedEventArgs e)
         {
-            // Two-way bindings already updated properties on save because UpdateSourceTrigger=PropertyChanged
+            // Commit edited values back to the real item
+            Item.Name = _editingItem.Name;
+            Item.Code = _editingItem.Code;
+            Item.Status = _editingItem.Status;
+            Item.Location = _editingItem.Location;
+            Item.Id = _editingItem.Id;
+            Item.Quantity = _editingItem.Quantity;
+            Item.Description = _editingItem.Description;
+
             DialogResult = true;
             Close();
         }
 
         private void Cancel_Click(object sender, RoutedEventArgs e)
         {
-            // No changes are reverted automatically; if you need to revert, copy original values before open.
+            // Discard edits by simply closing; original Item was not modified.
             DialogResult = false;
             Close();
         }

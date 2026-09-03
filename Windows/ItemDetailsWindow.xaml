@@ -21,7 +21,8 @@
         </Style>
     </Window.Resources>
 
-    <Grid Margin="18" DataContext="{Binding Item, RelativeSource={RelativeSource AncestorType=Window}}">
+    <!-- Remove explicit DataContext binding here so the window code-behind can set DataContext = _editingItem -->
+    <Grid Margin="18">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -51,7 +52,8 @@
             </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,4">
                 <TextBlock Width="90" VerticalAlignment="Center">Status</TextBlock>
-                <ComboBox x:Name="StatusCombo" Width="200" Height="28" SelectedValue="{Binding Status, Mode=TwoWay}" DisplayMemberPath="."/>
+                <!-- Bind SelectedItem to the Status property and display the status Name -->
+                <ComboBox x:Name="StatusCombo" Width="200" Height="28" SelectedItem="{Binding Status, Mode=TwoWay}" DisplayMemberPath="Name"/>
             </StackPanel>
         </StackPanel>
 

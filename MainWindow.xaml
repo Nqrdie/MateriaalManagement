@@ -442,10 +442,7 @@
 
             <!-- Header -->
             <Grid Grid.Row="0">
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="Inventaris" FontSize="31" FontWeight="SemiBold"/>
-                    <TextBlock Text="Beheer en houd overzicht van je materieel." FontSize="14" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4,0,0"/>
-                </StackPanel>
+                <StackPanel VerticalAlignment="Center"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                    
                     <Button Width="150" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="GenericButton_Click">
@@ -476,6 +473,14 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="-" FontSize="20" Margin="0,0,5,0"/>
                             <TextBlock Text="Bruikleen indienen" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
+                    <!-- JSON export button -->
+                    <Button Width="260" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="GenericButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="⬇" FontSize="20" Margin="0,0,8,0"/>
+                            <TextBlock Text="Volledige spullendatalijst downloaden" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                 </StackPanel>
