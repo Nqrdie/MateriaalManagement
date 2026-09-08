@@ -14,6 +14,7 @@ using System.Text.Json;
 using System;
 using System.Collections.Specialized;
 using ClosedXML.Excel;
+using MateriaalManagement.Windows;
 
 namespace MeteriaalManagement
 {
@@ -76,7 +77,11 @@ namespace MeteriaalManagement
             InitializeComponent();
             DataContext = this;
 
-            Loaded += MainWindow_Loaded;
+            Loaded += (_, __) =>
+            {
+                var pw = new Password { Owner = this, WindowStartupLocation = WindowStartupLocation.CenterScreen};
+                pw.ShowDialog();
+            };
         }
 
         public void ExportFullInventory()
