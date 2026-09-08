@@ -1,5 +1,4 @@
-﻿using System.Collections.Generic;
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Windows;
@@ -77,11 +76,8 @@ namespace MeteriaalManagement
             InitializeComponent();
             DataContext = this;
 
-            Loaded += (_, __) =>
-            {
-                var pw = new Password { Owner = this, WindowStartupLocation = WindowStartupLocation.CenterScreen};
-                pw.ShowDialog();
-            };
+            // Ensure the main initialization runs on Loaded; the password dialog is shown first inside MainWindow_Loaded
+            Loaded += MainWindow_Loaded;
         }
 
         public void ExportFullInventory()
@@ -90,7 +86,7 @@ namespace MeteriaalManagement
             {
                 Filter = "MateriaalManagement inventaris (*.json)|*.json|Alle bestanden (*.*)|*.*",
                 FileName = "volledig-inventaris.json",
-                Title = "Volledig inventaris exporteren"
+                Title = "Volledige inventaris exporteren"
             };
 
             if (dialog.ShowDialog() != true)
@@ -184,6 +180,16 @@ namespace MeteriaalManagement
 
         private void MainWindow_Loaded(object? sender, RoutedEventArgs e)
         {
+            // Show password dialog first. If user cancels or fails, close main window and skip initialization.
+            var pw = new Password { Owner = this, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            var pwResult = pw.ShowDialog();
+            if (pwResult != true)
+            {
+                // Close the main window if authentication failed or was cancelled
+                this.Close();
+                return;
+            }
+
             // Prepare a view for filtering/sorting
             _inventoryView = CollectionViewSource.GetDefaultView(InventoryItems);
             _inventoryView.Filter = InventoryFilter;

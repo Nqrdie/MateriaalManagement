@@ -1,22 +1,13 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
 using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
 
 namespace MateriaalManagement.Windows
 {
     public partial class Password : Window
     {
-        string password = "1234";
+        private readonly string password = "1234";
 
         public Password()
         {
@@ -24,12 +15,10 @@ namespace MateriaalManagement.Windows
             enterButton.IsEnabled = false;
         }
 
-        private void passwordInput_TextChanged(object sender, TextChangedEventArgs e)
+        private void passwordInput_PasswordChanged(object sender, RoutedEventArgs e)
         {
-            if(passwordInput.Text.Length >= 4)
-            {
-                enterButton.IsEnabled = true;
-            }
+            var pb = (PasswordBox)sender;
+            enterButton.IsEnabled = !string.IsNullOrEmpty(pb.Password) && pb.Password.Length >= 4;
         }
 
         private void Button_Click(object sender, RoutedEventArgs e)
@@ -39,7 +28,7 @@ namespace MateriaalManagement.Windows
 
         private void enterButton_Click(object sender, KeyEventArgs e)
         {
-            if(e.Key == Key.Enter)
+            if (e.Key == Key.Enter)
             {
                 enterPassword();
             }
@@ -47,14 +36,14 @@ namespace MateriaalManagement.Windows
 
         private void enterPassword()
         {
-            if (passwordInput.Text == password)
+            if (passwordInput.Password == password)
             {
                 this.DialogResult = true;
                 this.Close();
             }
             else
             {
-                MessageBox.Show("Incorrect password. Please try again.", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show("Incorrect wachtwoord. Probeer opnieuw.", "Fout", MessageBoxButton.OK, MessageBoxImage.Error);
                 passwordInput.Clear();
                 enterButton.IsEnabled = false;
             }
