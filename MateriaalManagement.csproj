@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
-    <ApplicationIcon>good.ico</ApplicationIcon>
+    <ApplicationIcon>Icon2_Small.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="good.ico" />
+    <Content Include="Icon2_Small.ico" />
   </ItemGroup>
 
   <ItemGroup>
