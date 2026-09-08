@@ -13,6 +13,7 @@ using System.Text;
 using System.Text.Json;
 using System;
 using System.Collections.Specialized;
+using ClosedXML.Excel;
 
 namespace MeteriaalManagement
 {
@@ -35,6 +36,7 @@ namespace MeteriaalManagement
             "X2.05 Kantoor P&I",
             "X2.13",
             "Container",
+            "K11",
             "Oirschot",
             "Harskamp",
             "MSI laptops SN",
@@ -52,6 +54,7 @@ namespace MeteriaalManagement
 
         private readonly string _localFolder;
         private readonly string _localJsonFile;
+        private readonly string _locationsJsonFile;
 
         // Statistics backing fields
         private int _totalCount;
@@ -68,11 +71,110 @@ namespace MeteriaalManagement
         {
             _localFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MateriaalManagement");
             _localJsonFile = Path.Combine(_localFolder, "Volledige_spullendatalijst.json");
+            _locationsJsonFile = Path.Combine(_localFolder, "locaties.json");
 
             InitializeComponent();
             DataContext = this;
 
             Loaded += MainWindow_Loaded;
+        }
+
+        public void ExportFullInventory()
+        {
+            var dialog = new SaveFileDialog
+            {
+                Filter = "MateriaalManagement inventaris (*.json)|*.json|Alle bestanden (*.*)|*.*",
+                FileName = "volledig-inventaris.json",
+                Title = "Volledig inventaris exporteren"
+            };
+
+            if (dialog.ShowDialog() != true)
+                return;
+
+            var transfer = new InventoryTransferDto
+            {
+                Locations = Locations.ToList(),
+                Statuses = Statuses.Select(s => new InventoryStatusTransferDto
+                {
+                    Id = s.Id,
+                    Name = s.Name,
+                    ColorHex = s.ColorHex
+                }).ToList(),
+                Items = InventoryItems.Select(i => new InventoryItemDto
+                {
+                    Name = i.Name,
+                    Code = i.Code,
+                    StatusName = i.Status?.Name ?? string.Empty,
+                    Location = i.Location,
+                    Id = i.Id,
+                    Quantity = i.Quantity,
+                    Description = i.Description
+                }).ToList()
+            };
+
+            try
+            {
+                File.WriteAllText(dialog.FileName,
+                    JsonSerializer.Serialize(transfer, new JsonSerializerOptions { WriteIndented = true }),
+                    Encoding.UTF8);
+                MessageBox.Show("Volledige inventaris geëxporteerd.", "Export voltooid", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Fout bij exporteren: {ex.Message}", "Fout", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        public void ImportFullInventory()
+        {
+            var dialog = new OpenFileDialog
+            {
+                Filter = "MateriaalManagement inventaris (*.json)|*.json|Alle bestanden (*.*)|*.*",
+                Title = "Volledig inventaris importeren"
+            };
+
+            if (dialog.ShowDialog() != true)
+                return;
+
+            try
+            {
+                var transfer = JsonSerializer.Deserialize<InventoryTransferDto>(
+                    File.ReadAllText(dialog.FileName, Encoding.UTF8));
+                if (transfer is null)
+                    throw new InvalidDataException("Het inventarisbestand bevat geen gegevens.");
+
+                Locations.Clear();
+                foreach (var location in transfer.Locations.Where(l => !string.IsNullOrWhiteSpace(l)).Distinct())
+                    Locations.Add(location);
+
+                if (transfer.Statuses.Count > 0)
+                {
+                    Statuses.Clear();
+                    foreach (var status in transfer.Statuses)
+                        Statuses.Add(new InventoryStatus(status.Id, status.Name ?? "Onbekend", status.ColorHex ?? "Gray"));
+                }
+
+                InventoryItems.Clear();
+                foreach (var item in transfer.Items)
+                {
+                    var status = Statuses.FirstOrDefault(s => s.Name == item.StatusName) ?? InventoryStatus.Beschikbaar;
+                    var inventoryItem = new InventoryItem(item.Name ?? string.Empty, item.Code ?? string.Empty,
+                        status, item.Location ?? "Onbekend", item.Id ?? string.Empty, item.Quantity,
+                        item.Description ?? string.Empty);
+                    InventoryItems.Add(inventoryItem);
+                    SubscribeToItemChanges(inventoryItem);
+                }
+
+                _inventoryView?.Refresh();
+                UpdateStatistics();
+                SaveInventoryToLocalJson();
+                SaveLocationsToLocalJson();
+                MessageBox.Show("Volledige inventaris geïmporteerd.", "Import voltooid", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Fout bij importeren: {ex.Message}", "Fout", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private void MainWindow_Loaded(object? sender, RoutedEventArgs e)
@@ -84,10 +186,13 @@ namespace MeteriaalManagement
             // Subscribe to collection / item changes so we persist locally
             InventoryItems.CollectionChanged -= InventoryItems_CollectionChanged;
             InventoryItems.CollectionChanged += InventoryItems_CollectionChanged;
+            Locations.CollectionChanged -= Locations_CollectionChanged;
+            Locations.CollectionChanged += Locations_CollectionChanged;
             foreach (var it in InventoryItems)
                 SubscribeToItemChanges(it);
 
             // Load local JSON if present
+            LoadLocationsFromLocalJson();
             LoadInventoryFromLocalJson();
 
             // Find the ItemsControl that shows the cards
@@ -138,6 +243,11 @@ namespace MeteriaalManagement
 
             SaveInventoryToLocalJson();
             UpdateStatistics();
+        }
+
+        private void Locations_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            SaveLocationsToLocalJson();
         }
 
         private void SubscribeToItemChanges(InventoryItem item)
@@ -235,9 +345,13 @@ namespace MeteriaalManagement
             if (txtLower == "statussen beheren")
                 return;
 
-            if (txtLower.Contains("volledige spullendatalijst downloaden") || txtLower.Contains("volledige_spullendatalijst"))
+            if (txtLower == "locaties beheren")
+                return;
+
+            if (txtLower.Contains("volledig inventaris"))
             {
-                ExportInventoryJsonToFile();
+                var window = new InventoryTransferWindow(this) { Owner = this };
+                window.ShowDialog();
                 return;
             }
 
@@ -331,12 +445,7 @@ namespace MeteriaalManagement
 
                 // If deleted, remove from collection
                 if (dlg.IsDeleted)
-                {
-                    if (MessageBox.Show($"Verwijder item '{item.Name}' (ID: {item.Id}) permanent?", "Bevestig verwijderen", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
-                    {
-                        InventoryItems.Remove(item);
-                    }
-                }
+                    InventoryItems.Remove(item);
 
                 _inventoryView?.Refresh();
 
@@ -445,9 +554,18 @@ namespace MeteriaalManagement
             var window = new StatusManagerWindow(Statuses) { Owner = this };
             window.ShowDialog();
             _inventoryView?.Refresh();
+        }
 
-            // Persist in case a status name/id changed (rare)
-            SaveInventoryToLocalJson();
+        private void ManageLocations_Click(object sender, RoutedEventArgs e)
+        {
+            var window = new LocationManagerWindow(Locations) { Owner = this };
+            window.ShowDialog();
+
+            if (_locationFilter is not null && !Locations.Contains(_locationFilter))
+                _locationFilter = null;
+
+            _inventoryView?.Refresh();
+            RefreshLocationButtonHighlights();
         }
 
         private void ShowPaklijstWindow(bool asBruikleen = false)
@@ -465,8 +583,8 @@ namespace MeteriaalManagement
         {
             var ofd = new OpenFileDialog
             {
-                Filter = "CSV files (*.csv)|*.csv|All files (*.*)|*.*",
-                Title = "Open returned paklijst (CSV)"
+                Filter = "Excel- of CSV-bestand (*.xlsx;*.csv)|*.xlsx;*.csv|Excel-bestand (*.xlsx)|*.xlsx|CSV-bestand (*.csv)|*.csv|Alle bestanden (*.*)|*.*",
+                Title = "Open returned paklijst"
             };
 
             if (ofd.ShowDialog() != true)
@@ -474,23 +592,21 @@ namespace MeteriaalManagement
 
             try
             {
-                var lines = File.ReadAllLines(ofd.FileName, Encoding.UTF8);
-                foreach (var line in lines.Skip(1))
+                if (string.Equals(Path.GetExtension(ofd.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (string.IsNullOrWhiteSpace(line)) continue;
-                    var parts = ParseCsvLine(line);
-                    if (parts.Length < 1) continue;
-                    var id = parts[0];
-                    var item = InventoryItems.FirstOrDefault(i => i.Id == id);
-                    if (item is not null)
+                    using var workbook = new XLWorkbook(ofd.FileName);
+                    foreach (var row in workbook.Worksheet(1).RowsUsed().Skip(1))
                     {
-                        item.Status = InventoryStatus.Beschikbaar;
-                        if (parts.Length >= 6)
-                        {
-                            var loc = parts[5];
-                            if (!string.IsNullOrWhiteSpace(loc))
-                                item.Location = loc;
-                        }
+                        ProcessReturnedPaklijstRow(Enumerable.Range(1, 7).Select(column => row.Cell(column).GetString()).ToArray());
+                    }
+                }
+                else
+                {
+                    var lines = File.ReadAllLines(ofd.FileName, Encoding.UTF8);
+                    foreach (var line in lines.Skip(1))
+                    {
+                        if (!string.IsNullOrWhiteSpace(line))
+                            ProcessReturnedPaklijstRow(ParseCsvLine(line));
                     }
                 }
 
@@ -504,11 +620,75 @@ namespace MeteriaalManagement
             }
         }
 
+        private void ProcessReturnedPaklijstRow(string[] parts)
+        {
+            if (parts.Length < 1)
+                return;
+
+            var id = parts[0];
+            var item = InventoryItems.FirstOrDefault(i => i.Id == id);
+            if (item is null)
+                return;
+
+            var expectedQuantity = item.Quantity;
+            var returnedQuantity = expectedQuantity;
+            if (parts.Length >= 5 && int.TryParse(parts[4], out var parsedQuantity))
+                returnedQuantity = Math.Max(0, parsedQuantity);
+
+            var missingQuantity = Math.Max(0, expectedQuantity - returnedQuantity);
+
+            if (parts.Length >= 6 && !string.IsNullOrWhiteSpace(parts[5]))
+                item.Location = parts[5];
+
+            if (missingQuantity > 0)
+            {
+                var missingId = GetMissingItemId(id);
+                var missingItem = InventoryItems.FirstOrDefault(i => i.Id == missingId);
+                if (missingItem is null)
+                {
+                    InventoryItems.Add(new InventoryItem(item.Name, item.Code, InventoryStatus.Vermist,
+                        item.Location, missingId, missingQuantity,
+                        $"{missingQuantity} stuk(s) ontbreken bij retour."));
+                }
+                else
+                {
+                    missingItem.Quantity = missingQuantity;
+                    missingItem.Status = InventoryStatus.Vermist;
+                }
+            }
+
+            if (returnedQuantity == 0)
+            {
+                InventoryItems.Remove(item);
+                return;
+            }
+
+            item.Quantity = returnedQuantity;
+            item.Status = InventoryStatus.Beschikbaar;
+        }
+
+        private string GetMissingItemId(string originalId)
+        {
+            var baseId = $"{originalId}-VERMIST";
+            var existingId = InventoryItems
+                .FirstOrDefault(i => i.Id.StartsWith(baseId + "-", StringComparison.OrdinalIgnoreCase))?.Id;
+            if (existingId is not null)
+                return existingId;
+
+            var index = 1;
+            var id = $"{baseId}-{index}";
+            while (InventoryItems.Any(i => i.Id == id))
+                id = $"{baseId}-{++index}";
+
+            return id;
+        }
+
         private static string[] ParseCsvLine(string line)
         {
             var result = new List<string>();
             var sb = new StringBuilder();
             var inQuotes = false;
+            var delimiter = line.Contains(';') ? ';' : ',';
             for (int i = 0; i < line.Length; i++)
             {
                 var c = line[i];
@@ -524,7 +704,7 @@ namespace MeteriaalManagement
                         inQuotes = !inQuotes;
                     }
                 }
-                else if (c == ',' && !inQuotes)
+                else if (c == delimiter && !inQuotes)
                 {
                     result.Add(sb.ToString());
                     sb.Clear();
@@ -576,6 +756,42 @@ namespace MeteriaalManagement
             catch
             {
                 // swallow IO errors silently; user can still export manually
+            }
+        }
+
+        private void SaveLocationsToLocalJson()
+        {
+            try
+            {
+                EnsureLocalFolder();
+                File.WriteAllText(_locationsJsonFile,
+                    JsonSerializer.Serialize(Locations.ToList(), new JsonSerializerOptions { WriteIndented = true }),
+                    Encoding.UTF8);
+            }
+            catch
+            {
+            }
+        }
+
+        private void LoadLocationsFromLocalJson()
+        {
+            try
+            {
+                if (!File.Exists(_locationsJsonFile))
+                    return;
+
+                var locations = JsonSerializer.Deserialize<List<string>>(
+                    File.ReadAllText(_locationsJsonFile, Encoding.UTF8));
+
+                if (locations is null)
+                    return;
+
+                Locations.Clear();
+                foreach (var location in locations.Where(l => !string.IsNullOrWhiteSpace(l)).Distinct())
+                    Locations.Add(location);
+            }
+            catch
+            {
             }
         }
 
@@ -652,6 +868,20 @@ namespace MeteriaalManagement
             public string? Id { get; set; }
             public int Quantity { get; set; }
             public string? Description { get; set; }
+        }
+
+        private sealed class InventoryTransferDto
+        {
+            public List<InventoryItemDto> Items { get; set; } = new();
+            public List<InventoryStatusTransferDto> Statuses { get; set; } = new();
+            public List<string> Locations { get; set; } = new();
+        }
+
+        private sealed class InventoryStatusTransferDto
+        {
+            public int Id { get; set; }
+            public string? Name { get; set; }
+            public string? ColorHex { get; set; }
         }
 
         #endregion

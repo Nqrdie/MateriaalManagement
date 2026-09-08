@@ -23,7 +23,7 @@ namespace MeteriaalManagement
             DataContext = _editingItem;
 
             // Populate location list and ensure current location is available
-            LocationCombo.ItemsSource = locations.ToList();
+            LocationCombo.ItemsSource = locations;
             if (!LocationCombo.Items.Contains(_editingItem.Location))
                 LocationCombo.Items.Add(_editingItem.Location);
             LocationCombo.SelectedItem = _editingItem.Location;

@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using Microsoft.Win32;
+using ClosedXML.Excel;
 
 namespace MeteriaalManagement
 {
@@ -145,8 +146,8 @@ namespace MeteriaalManagement
 
             var sfd = new SaveFileDialog
             {
-                Filter = "CSV files (*.csv)|*.csv|All files (*.*)|*.*",
-                FileName = _asBruikleen ? "bruikleen.csv" : "paklijst.csv",
+                Filter = "Excel-bestand (*.xlsx)|*.xlsx|CSV-bestand (*.csv)|*.csv|Alle bestanden (*.*)|*.*",
+                FileName = _asBruikleen ? "bruikleen.xlsx" : "paklijst.xlsx",
                 Title = _asBruikleen ? "Bruikleen downloaden" : "Paklijst downloaden"
             };
 
@@ -154,9 +155,10 @@ namespace MeteriaalManagement
 
             try
             {
+                var exportItems = _paklijstItems.ToList();
                 var sb = new StringBuilder();
-                sb.AppendLine("Id,Name,Code,Status,Quantity,Location,Description");
-                foreach (var it in _paklijstItems.ToList())
+                sb.AppendLine("ID;Naam;Code;Status;Aantal;Locatie;Beschrijving");
+                foreach (var it in exportItems)
                 {
                     var fields = new[]
                     {
@@ -168,7 +170,7 @@ namespace MeteriaalManagement
                         EscapeCsv(it.Location),
                         EscapeCsv(it.Description)
                     };
-                    sb.AppendLine(string.Join(",", fields));
+                    sb.AppendLine(string.Join(";", fields));
 
                     if (_asBruikleen)
                     {
@@ -185,8 +187,11 @@ namespace MeteriaalManagement
                     it.InPaklijst = false;
                 }
 
-                File.WriteAllText(sfd.FileName, sb.ToString(), Encoding.UTF8);
-                MessageBox.Show("CSV opgeslagen.", "Gereed", MessageBoxButton.OK, MessageBoxImage.Information);
+                if (string.Equals(Path.GetExtension(sfd.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
+                    WriteExcelWorkbook(sfd.FileName, exportItems);
+                else
+                    File.WriteAllText(sfd.FileName, sb.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+                MessageBox.Show("Bestand opgeslagen.", "Gereed", MessageBoxButton.OK, MessageBoxImage.Information);
                 RefreshLists();
             }
             catch (Exception ex)
@@ -199,40 +204,118 @@ namespace MeteriaalManagement
         {
             if (s is null) return "";
             if (s.Contains('"')) s = s.Replace("\"", "\"\"");
-            if (s.Contains(',') || s.Contains('"') || s.Contains('\n')) return $"\"{s}\"";
+            if (s.Contains(';') || s.Contains('"') || s.Contains('\n') || s.Contains('\r')) return $"\"{s}\"";
             return s;
         }
+
+        private static void WriteExcelCompatibleFile(string fileName, IEnumerable<InventoryItem> items)
+        {
+            var html = new StringBuilder();
+            html.AppendLine("<html><head><meta charset=\"utf-8\"><style>");
+            html.AppendLine("table{border-collapse:collapse;font-family:Segoe UI,Arial;font-size:10pt}th{background:#003E6F;color:white;font-weight:bold;text-align:left}th,td{border:1px solid #E47725;padding:6px 8px;vertical-align:top}td{mso-number-format:'\\@';white-space:normal} .id{width:90px}.name{width:220px}.code{width:130px}.status{width:130px}.quantity{width:80px}.location{width:190px}.description{width:320px}");
+            html.AppendLine("</style></head><body><table>");
+            html.AppendLine("<tr><th class='id'>ID</th><th class='name'>Naam</th><th class='code'>Code</th><th class='status'>Status</th><th class='quantity'>Aantal</th><th class='location'>Locatie</th><th class='description'>Beschrijving</th></tr>");
+
+            foreach (var item in items)
+            {
+                html.Append("<tr><td class='id'>").Append(HtmlEscape(item.Id))
+                    .Append("</td><td class='name'>").Append(HtmlEscape(item.Name))
+                    .Append("</td><td class='code'>").Append(HtmlEscape(item.Code))
+                    .Append("</td><td class='status'>").Append(HtmlEscape(item.StatusText))
+                    .Append("</td><td class='quantity'>").Append(item.Quantity)
+                    .Append("</td><td class='location'>").Append(HtmlEscape(item.Location))
+                    .Append("</td><td class='description'>").Append(HtmlEscape(item.Description))
+                    .AppendLine("</td></tr>");
+            }
+
+            html.AppendLine("</table></body></html>");
+            File.WriteAllText(fileName, html.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        }
+
+        private static void WriteExcelWorkbook(string fileName, IEnumerable<InventoryItem> items)
+        {
+            using var workbook = new XLWorkbook();
+            var sheet = workbook.Worksheets.Add("Paklijst");
+            var headers = new[] { "ID", "Naam", "Code", "Status", "Aantal", "Locatie", "Beschrijving" };
+
+            for (var column = 0; column < headers.Length; column++)
+                sheet.Cell(1, column + 1).Value = headers[column];
+
+            var row = 2;
+            foreach (var item in items)
+            {
+                sheet.Cell(row, 1).Value = item.Id;
+                sheet.Cell(row, 2).Value = item.Name;
+                sheet.Cell(row, 3).Value = item.Code;
+                sheet.Cell(row, 4).Value = item.StatusText;
+                sheet.Cell(row, 5).Value = item.Quantity;
+                sheet.Cell(row, 6).Value = item.Location;
+                sheet.Cell(row, 7).Value = item.Description;
+                row++;
+            }
+
+            var usedRange = sheet.Range(1, 1, Math.Max(1, row - 1), headers.Length);
+            usedRange.Style.Alignment.Vertical = XLAlignmentVerticalValues.Top;
+            usedRange.Style.Alignment.WrapText = true;
+            usedRange.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            usedRange.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+            usedRange.Style.Border.OutsideBorderColor = XLColor.FromHtml("#E47725");
+            usedRange.Style.Border.InsideBorderColor = XLColor.FromHtml("#E47725");
+
+            var header = sheet.Range(1, 1, 1, headers.Length);
+            header.Style.Font.Bold = true;
+            header.Style.Font.FontColor = XLColor.White;
+            header.Style.Fill.BackgroundColor = XLColor.FromHtml("#003E6F");
+            header.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+            sheet.Row(1).Height = 24;
+
+            sheet.Column(1).Width = 14;
+            sheet.Column(2).Width = 28;
+            sheet.Column(3).Width = 18;
+            sheet.Column(4).Width = 18;
+            sheet.Column(5).Width = 12;
+            sheet.Column(6).Width = 26;
+            sheet.Column(7).Width = 48;
+            sheet.SheetView.FreezeRows(1);
+            usedRange.SetAutoFilter();
+            workbook.SaveAs(fileName);
+        }
+
+        private static string HtmlEscape(string? value) =>
+            (value ?? string.Empty)
+                .Replace("&", "&amp;")
+                .Replace("<", "&lt;")
+                .Replace(">", "&gt;")
+                .Replace("\"", "&quot;");
 
         private void ImportButton_Click(object sender, RoutedEventArgs e)
         {
             var ofd = new OpenFileDialog
             {
-                Filter = "CSV files (*.csv)|*.csv|All files (*.*)|*.*",
-                Title = "Open returned paklijst (CSV)"
+                Filter = "Excel- of CSV-bestand (*.xlsx;*.csv)|*.xlsx;*.csv|Excel-bestand (*.xlsx)|*.xlsx|CSV-bestand (*.csv)|*.csv|Alle bestanden (*.*)|*.*",
+                Title = "Open returned paklijst"
             };
 
             if (ofd.ShowDialog() != true) return;
 
             try
             {
-                var lines = File.ReadAllLines(ofd.FileName, Encoding.UTF8);
-                foreach (var line in lines.Skip(1))
+                if (string.Equals(Path.GetExtension(ofd.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (string.IsNullOrWhiteSpace(line)) continue;
-                    var parts = ParseCsvLine(line);
-                    if (parts.Length < 1) continue;
-                    var id = parts[0];
-                    var item = _allItems.FirstOrDefault(i => i.Id == id);
-                    if (item is not null)
+                    using var workbook = new XLWorkbook(ofd.FileName);
+                    foreach (var row in workbook.Worksheet(1).RowsUsed().Skip(1))
                     {
-                        item.Status = InventoryStatus.Beschikbaar;
-                        item.InPaklijst = false;
-                        if (parts.Length >= 6)
-                        {
-                            var loc = parts[5];
-                            if (!string.IsNullOrWhiteSpace(loc))
-                                item.Location = loc;
-                        }
+                        ProcessReturnedRow(Enumerable.Range(1, 7)
+                            .Select(column => row.Cell(column).GetString()).ToArray());
+                    }
+                }
+                else
+                {
+                    var lines = File.ReadAllLines(ofd.FileName, Encoding.UTF8);
+                    foreach (var line in lines.Skip(1))
+                    {
+                        if (!string.IsNullOrWhiteSpace(line))
+                            ProcessReturnedRow(ParseCsvLine(line));
                     }
                 }
 
@@ -243,6 +326,68 @@ namespace MeteriaalManagement
             {
                 MessageBox.Show($"Fout bij importeren: {ex.Message}", "Fout", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        }
+
+        private void ProcessReturnedRow(string[] parts)
+        {
+            if (parts.Length < 1)
+                return;
+
+            var item = _allItems.FirstOrDefault(i => i.Id == parts[0]);
+            if (item is null)
+                return;
+
+            var expectedQuantity = item.Quantity;
+            var returnedQuantity = expectedQuantity;
+            if (parts.Length >= 5 && int.TryParse(parts[4], out var parsedQuantity))
+                returnedQuantity = Math.Max(0, parsedQuantity);
+
+            var missingQuantity = Math.Max(0, expectedQuantity - returnedQuantity);
+
+            if (parts.Length >= 6 && !string.IsNullOrWhiteSpace(parts[5]))
+                item.Location = parts[5];
+
+            if (missingQuantity > 0)
+            {
+                var missingId = GetMissingItemId(parts[0]);
+                var missingItem = _allItems.FirstOrDefault(i => i.Id == missingId);
+                if (missingItem is null)
+                {
+                    _allItems.Add(new InventoryItem(item.Name, item.Code, InventoryStatus.Vermist,
+                        item.Location, missingId, missingQuantity,
+                        $"{missingQuantity} stuk(s) ontbreken bij retour."));
+                }
+                else
+                {
+                    missingItem.Quantity = missingQuantity;
+                    missingItem.Status = InventoryStatus.Vermist;
+                }
+            }
+
+            item.InPaklijst = false;
+            if (returnedQuantity == 0)
+            {
+                _allItems.Remove(item);
+                return;
+            }
+
+            item.Quantity = returnedQuantity;
+            item.Status = InventoryStatus.Beschikbaar;
+        }
+
+        private string GetMissingItemId(string originalId)
+        {
+            var baseId = $"{originalId}-VERMIST";
+            var existingId = _allItems.FirstOrDefault(i => i.Id.StartsWith(baseId + "-", StringComparison.OrdinalIgnoreCase))?.Id;
+            if (existingId is not null)
+                return existingId;
+
+            var index = 1;
+            var id = $"{baseId}-{index}";
+            while (_allItems.Any(i => i.Id == id))
+                id = $"{baseId}-{++index}";
+
+            return id;
         }
 
         private static string[] ParseCsvLine(string line)
@@ -265,7 +410,7 @@ namespace MeteriaalManagement
                         inQuotes = !inQuotes;
                     }
                 }
-                else if (c == ',' && !inQuotes)
+                else if (c == ';' && !inQuotes)
                 {
                     result.Add(sb.ToString());
                     sb.Clear();

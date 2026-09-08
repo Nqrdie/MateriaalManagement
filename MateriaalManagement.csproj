@@ -25,4 +25,8 @@
     <Resource Include="Assets\sgc_logo.jpg" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="ClosedXML" Version="0.104.2" />
+  </ItemGroup>
+
 </Project>

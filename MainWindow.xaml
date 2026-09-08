@@ -309,7 +309,9 @@
                             <TextBlock Text="{Binding Icon}" FontSize="42" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel Margin="98,4,0,0">
-                            <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <Viewbox Width="130" Height="24" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
+                                <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="None"/>
+                            </Viewbox>
                             <TextBlock Text="{Binding Code}" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,3,0,8"/>
                             <Border Padding="9,4" CornerRadius="10" HorizontalAlignment="Left">
                                 <Border.Background>
@@ -374,7 +376,11 @@
                 </StackPanel>
 
                 <!-- Navigation -->
-                <StackPanel Grid.Row="1" Margin="0,16,0,0">
+                <ScrollViewer Grid.Row="1"
+                              Margin="0,16,0,0"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
 
                     <Button Style="{StaticResource NavItemStyle}" Background="{DynamicResource PrimaryBrush}" Click="GenericButton_Click">
                         <StackPanel Orientation="Horizontal">
@@ -382,51 +388,17 @@
                         </StackPanel>
                     </Button>
 
-                    <Button Style="{StaticResource NavItemStyle}" Click="GenericButton_Click">
-                        <StackPanel Orientation="Horizontal" >
-                            <TextBlock Text="X0.12" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource NavItemStyle}" Click="GenericButton_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="X2.05 Kantoor P&amp;I" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource NavItemStyle}" Click="GenericButton_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="X2.13" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource NavItemStyle}" Click="GenericButton_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Container" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource NavItemStyle}" Click="GenericButton_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Oirschot" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource NavItemStyle}" Click="GenericButton_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Harskamp" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource NavItemStyle}" Click="GenericButton_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="MSI laptops SN" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource NavItemStyle}" Click="GenericButton_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Stage Kantoren" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Locations}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource NavItemStyle}" Click="GenericButton_Click">
+                                    <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
             </Grid>
         </Border>
 
@@ -444,8 +416,11 @@
                 <StackPanel VerticalAlignment="Center"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
 
-                    <Button Style="{StaticResource PrimaryButtonStyle}" Click="ManageStatuses_Click">
+                    <Button Width="150" Style="{StaticResource PrimaryButtonStyle}" Click="ManageStatuses_Click">
                         <TextBlock Text="Statussen beheren" VerticalAlignment="Center"/>
+                    </Button>
+                    <Button Width="150" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="ManageLocations_Click">
+                        <TextBlock Text="Locaties beheren" VerticalAlignment="Center"/>
                     </Button>
                     
                     <Button Width="150" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="GenericButton_Click">
@@ -465,11 +440,11 @@
                         </StackPanel>
                     </Button>
 
-                    <!-- JSON export button -->
+                    <!-- Full inventory transfer -->
                     <Button Width="260" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="GenericButton_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="⬇" FontSize="20" Margin="0,0,8,0"/>
-                            <TextBlock Text="Volledige spullendatalijst downloaden" VerticalAlignment="Center"/>
+                            <TextBlock Text="Volledig Inventaris" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                 </StackPanel>

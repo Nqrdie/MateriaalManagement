@@ -12,7 +12,7 @@ namespace MeteriaalManagement
         {
             InitializeComponent();
             // Populate location combobox
-            LocationBox.ItemsSource = locations.ToList();
+            LocationBox.ItemsSource = locations;
             if (LocationBox.Items.Count > 0)
                 LocationBox.SelectedIndex = 0;
         }
