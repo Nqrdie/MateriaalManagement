@@ -38,6 +38,22 @@
 
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
 
+        <Style x:Key="InventoryGroupStyle" TargetType="GroupItem">
+            <Setter Property="Margin" Value="0,0,0,18"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="GroupItem">
+                        <Expander IsExpanded="False" Background="Transparent" BorderThickness="0">
+                            <Expander.Header>
+                                <ContentControl Content="{Binding Items[0]}" ContentTemplate="{DynamicResource InventoryCardTemplate}"/>
+                            </Expander.Header>
+                            <ItemsPresenter/>
+                        </Expander>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- ===== BASE STYLES ===== -->
         <Style TargetType="TextBlock">
             <Setter Property="FontFamily" Value="Segoe UI"/>
@@ -387,6 +403,9 @@
                             <TextBlock Text="Alle Locaties" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
+                    <Button Width="150" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="ManageContainers_Click">
+                        <TextBlock Text="Kisten beheren" VerticalAlignment="Center"/>
+                    </Button>
 
                     <ItemsControl ItemsSource="{Binding Locations}">
                         <ItemsControl.ItemTemplate>
@@ -508,6 +527,15 @@
             <!-- Cards -->
             <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <ItemsControl ItemsSource="{Binding InventoryItems}" ItemTemplate="{StaticResource InventoryCardTemplate}">
+                    <ItemsControl.GroupStyle>
+                        <GroupStyle ContainerStyle="{StaticResource InventoryGroupStyle}">
+                            <GroupStyle.Panel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </GroupStyle.Panel>
+                        </GroupStyle>
+                    </ItemsControl.GroupStyle>
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel Orientation="Horizontal"/>

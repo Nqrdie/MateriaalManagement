@@ -17,7 +17,10 @@ namespace MeteriaalManagement
             Item = item ?? throw new ArgumentNullException(nameof(item));
 
             // Create an in-memory copy for editing so changes are only committed on Save.
-            _editingItem = new InventoryItem(item.Name, item.Code, item.Status, item.Location, item.Id, item.Quantity, item.Description);
+            _editingItem = new InventoryItem(item.Name, item.Code, item.Status, item.Location, item.Id, 1, item.Description)
+            {
+                ContainerId = item.ContainerId
+            };
 
             // Use the editing copy as DataContext so Cancel truly discards changes
             DataContext = _editingItem;
@@ -33,6 +36,18 @@ namespace MeteriaalManagement
             StatusCombo.SelectedItem = _editingItem.Status;
         }
 
+        private void AddToPaklijst_Click(object sender, RoutedEventArgs e)
+        {
+            if (Item.Status != InventoryStatus.Beschikbaar)
+            {
+                MessageBox.Show("Alleen beschikbare items kunnen aan de paklijst worden toegevoegd.", "Paklijst", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            Item.InPaklijst = true;
+            MessageBox.Show("Item toegevoegd aan de paklijst.", "Paklijst", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
         private void Save_Click(object sender, RoutedEventArgs e)
         {
             // Commit edited values back to the real item
@@ -41,7 +56,8 @@ namespace MeteriaalManagement
             Item.Status = _editingItem.Status;
             Item.Location = _editingItem.Location;
             Item.Id = _editingItem.Id;
-            Item.Quantity = _editingItem.Quantity;
+            Item.Quantity = 1;
+            Item.ContainerId = _editingItem.ContainerId;
             Item.Description = _editingItem.Description;
 
             DialogResult = true;

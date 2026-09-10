@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -7,6 +8,7 @@ namespace MeteriaalManagement
     public partial class AddEditItemWindow : Window
     {
         public InventoryItem? Result { get; private set; }
+        public List<InventoryItem> Results { get; } = new();
 
         public AddEditItemWindow(IEnumerable<string> locations)
         {
@@ -32,7 +34,13 @@ namespace MeteriaalManagement
                 return;
             }
 
-            Result = new InventoryItem(name, code, InventoryStatus.Beschikbaar, string.IsNullOrWhiteSpace(location) ? "Onbekend" : location, string.Empty, qty, desc);
+            qty = Math.Max(1, qty);
+            var resolvedLocation = string.IsNullOrWhiteSpace(location) ? "Onbekend" : location;
+            var groupId = "G-" + Guid.NewGuid().ToString("N");
+            for (var index = 0; index < qty; index++)
+                Results.Add(new InventoryItem(name, code, InventoryStatus.Beschikbaar, resolvedLocation, string.Empty, 1, desc) { GroupId = groupId });
+
+            Result = Results[0];
             DialogResult = true;
             Close();
         }

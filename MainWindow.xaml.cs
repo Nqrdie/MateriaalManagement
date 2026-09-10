@@ -46,6 +46,7 @@ namespace MeteriaalManagement
         public ObservableCollection<InventoryItem> InventoryItems { get; } = new()
         {
         };
+        public ObservableCollection<InventoryContainer> Containers { get; } = new();
 
         private ICollectionView? _inventoryView;
         private ItemsControl? _itemsControl;
@@ -108,7 +109,9 @@ namespace MeteriaalManagement
                     StatusName = i.Status?.Name ?? string.Empty,
                     Location = i.Location,
                     Id = i.Id,
-                    Quantity = i.Quantity,
+                    Quantity = 1,
+                    ContainerId = i.ContainerId,
+                    GroupId = i.GroupId,
                     Description = i.Description
                 }).ToList()
             };
@@ -160,8 +163,8 @@ namespace MeteriaalManagement
                 {
                     var status = Statuses.FirstOrDefault(s => s.Name == item.StatusName) ?? InventoryStatus.Beschikbaar;
                     var inventoryItem = new InventoryItem(item.Name ?? string.Empty, item.Code ?? string.Empty,
-                        status, item.Location ?? "Onbekend", item.Id ?? string.Empty, item.Quantity,
-                        item.Description ?? string.Empty);
+                        status, item.Location ?? "Onbekend", item.Id ?? string.Empty, 1,
+                        item.Description ?? string.Empty) { ContainerId = item.ContainerId, GroupId = item.GroupId };
                     InventoryItems.Add(inventoryItem);
                     SubscribeToItemChanges(inventoryItem);
                 }
@@ -193,6 +196,8 @@ namespace MeteriaalManagement
             // Prepare a view for filtering/sorting
             _inventoryView = CollectionViewSource.GetDefaultView(InventoryItems);
             _inventoryView.Filter = InventoryFilter;
+            _inventoryView.GroupDescriptions.Clear();
+            _inventoryView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(InventoryItem.GroupKey)));
 
             // Subscribe to collection / item changes so we persist locally
             InventoryItems.CollectionChanged -= InventoryItems_CollectionChanged;
@@ -315,6 +320,9 @@ namespace MeteriaalManagement
             if (sender is not Button btn)
                 return;
 
+            if (btn.Tag is InventoryItem)
+                return;
+
             var text = ExtractButtonText(btn)?.Trim() ?? string.Empty;
             if (string.IsNullOrEmpty(text))
                 return;
@@ -396,25 +404,44 @@ namespace MeteriaalManagement
         {
             // pass known locations so user chooses from dropdown
             var dlg = new AddEditItemWindow(Locations) { Owner = this };
-            if (dlg.ShowDialog() == true && dlg.Result is InventoryItem newItem)
+            if (dlg.ShowDialog() == true && dlg.Results.Count > 0)
             {
-                // Ensure unique id if empty
-                var nextId = (InventoryItems.Select(i =>
+                var nextNumber = InventoryItems.Select(i => int.TryParse(i.Id, out var value) ? value : 0).DefaultIfEmpty(1000).Max() + 1;
+                foreach (var newItem in dlg.Results)
                 {
-                    if (int.TryParse(i.Id, out var v)) return v;
-                    return 0;
-                }).DefaultIfEmpty(1000).Max() + 1).ToString();
-
-                if (string.IsNullOrWhiteSpace(newItem.Id))
-                    newItem.Id = nextId;
-
-                InventoryItems.Insert(0, newItem);
+                    if (string.IsNullOrWhiteSpace(newItem.Id))
+                        newItem.Id = (nextNumber++).ToString();
+                    InventoryItems.Insert(0, newItem);
+                }
                 _inventoryView?.Refresh();
-                MessageBox.Show($"Nieuw item toegevoegd: {newItem.Name} (ID: {newItem.Id})", "Item toegevoegd", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show($"{dlg.Results.Count} item(s) toegevoegd.", "Item toegevoegd", MessageBoxButton.OK, MessageBoxImage.Information);
 
                 // Persist immediately
                 SaveInventoryToLocalJson();
                 UpdateStatistics();
+            }
+        }
+
+        private void ManageContainers_Click(object sender, RoutedEventArgs e)
+        {
+            var window = new ContainerManagerWindow(Containers, Locations, InventoryItems) { Owner = this };
+            window.ShowDialog();
+            _inventoryView?.Refresh();
+            SaveInventoryToLocalJson();
+        }
+
+        private void AddItemToPaklijst_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button { Tag: InventoryItem item })
+            {
+                if (item.Status != InventoryStatus.Beschikbaar)
+                {
+                    MessageBox.Show("Alleen beschikbare items kunnen aan de paklijst worden toegevoegd.", "Paklijst", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                item.InPaklijst = true;
+                ShowPaklijstWindow();
             }
         }
 
@@ -444,6 +471,8 @@ namespace MeteriaalManagement
         private void ItemsControl_PreviewMouseLeftButtonUp(object? sender, MouseButtonEventArgs e)
         {
             var source = e.OriginalSource as DependencyObject;
+            if (FindVisualParent<Button>(source) is not null)
+                return;
             var border = FindVisualParent<Border>(source);
             if (border is null)
                 return;
@@ -641,7 +670,7 @@ namespace MeteriaalManagement
             if (item is null)
                 return;
 
-            var expectedQuantity = item.Quantity;
+            var expectedQuantity = 1;
             var returnedQuantity = expectedQuantity;
             if (parts.Length >= 5 && int.TryParse(parts[4], out var parsedQuantity))
                 returnedQuantity = Math.Max(0, parsedQuantity);
@@ -657,13 +686,13 @@ namespace MeteriaalManagement
                 var missingItem = InventoryItems.FirstOrDefault(i => i.Id == missingId);
                 if (missingItem is null)
                 {
-                    InventoryItems.Add(new InventoryItem(item.Name, item.Code, InventoryStatus.Vermist,
-                        item.Location, missingId, missingQuantity,
-                        $"{missingQuantity} stuk(s) ontbreken bij retour."));
+                    for (var index = 0; index < missingQuantity; index++)
+                        InventoryItems.Add(new InventoryItem(item.Name, item.Code, InventoryStatus.Vermist,
+                            item.Location, index == 0 ? missingId : $"{missingId}-{index + 1}", 1,
+                            "Ontbreekt bij retour."));
                 }
                 else
                 {
-                    missingItem.Quantity = missingQuantity;
                     missingItem.Status = InventoryStatus.Vermist;
                 }
             }
@@ -674,7 +703,7 @@ namespace MeteriaalManagement
                 return;
             }
 
-            item.Quantity = returnedQuantity;
+            item.Quantity = 1;
             item.Status = InventoryStatus.Beschikbaar;
         }
 
@@ -756,7 +785,9 @@ namespace MeteriaalManagement
                     StatusName = i.Status?.Name ?? string.Empty,
                     Location = i.Location,
                     Id = i.Id,
-                    Quantity = i.Quantity,
+                    Quantity = 1,
+                    ContainerId = i.ContainerId,
+                    GroupId = i.GroupId,
                     Description = i.Description
                 }).ToList();
 
@@ -821,9 +852,15 @@ namespace MeteriaalManagement
                 {
                     // find matching status by name
                     var status = Statuses.FirstOrDefault(s => s.Name == d.StatusName) ?? InventoryStatus.Beschikbaar;
-                    var item = new InventoryItem(d.Name ?? string.Empty, d.Code ?? string.Empty, status, string.IsNullOrWhiteSpace(d.Location) ? "Onbekend" : d.Location, d.Id ?? string.Empty, d.Quantity, d.Description ?? string.Empty);
-                    InventoryItems.Add(item);
-                    SubscribeToItemChanges(item);
+                    var quantity = Math.Max(1, d.Quantity);
+                    var groupId = d.GroupId ?? (quantity > 1 ? d.Id : null);
+                    for (var index = 0; index < quantity; index++)
+                    {
+                        var id = quantity == 1 ? d.Id ?? string.Empty : $"{d.Id ?? Guid.NewGuid().ToString("N")}-{index + 1}";
+                        var item = new InventoryItem(d.Name ?? string.Empty, d.Code ?? string.Empty, status, string.IsNullOrWhiteSpace(d.Location) ? "Onbekend" : d.Location, id, 1, d.Description ?? string.Empty) { ContainerId = d.ContainerId, GroupId = groupId };
+                        InventoryItems.Add(item);
+                        SubscribeToItemChanges(item);
+                    }
                 }
 
                 _inventoryView?.Refresh();
@@ -878,6 +915,8 @@ namespace MeteriaalManagement
             public string? Location { get; set; }
             public string? Id { get; set; }
             public int Quantity { get; set; }
+            public string? ContainerId { get; set; }
+            public string? GroupId { get; set; }
             public string? Description { get; set; }
         }
 
@@ -954,6 +993,8 @@ namespace MeteriaalManagement
         private string _id;
         private int _quantity;
         private string _description;
+        private string? _containerId;
+        private string? _groupId;
         private bool _inPaklijst;
 
         public string Name { get => _name; set { if (_name != value) { _name = value; RaisePropertyChanged(nameof(Name)); } } }
@@ -962,8 +1003,13 @@ namespace MeteriaalManagement
         public int StatusSortKey => Status?.Id ?? int.MaxValue;
 
         public string StatusText => Status?.Name ?? "Onbekend";
+        public string GroupKey => !string.IsNullOrWhiteSpace(GroupId)
+            ? GroupId
+            : $"{Name}|{Code}|{Location}";
 
         public string Location { get => _location; set { if (_location != value) { _location = value; RaisePropertyChanged(nameof(Location)); } } }
+        public string? ContainerId { get => _containerId; set { if (_containerId != value) { _containerId = value; RaisePropertyChanged(nameof(ContainerId)); } } }
+        public string? GroupId { get => _groupId; set { if (_groupId != value) { _groupId = value; RaisePropertyChanged(nameof(GroupId)); RaisePropertyChanged(nameof(GroupKey)); } } }
         public string Id { get => _id; set { if (_id != value) { _id = value; RaisePropertyChanged(nameof(Id)); } } }
         public int Quantity { get => _quantity; set { if (_quantity != value) { _quantity = value; RaisePropertyChanged(nameof(Quantity)); } } }
         public string Description { get => _description; set { if (_description != value) { _description = value; RaisePropertyChanged(nameof(Description)); } } }

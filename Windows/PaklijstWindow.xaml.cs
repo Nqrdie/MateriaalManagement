@@ -29,10 +29,6 @@ namespace MeteriaalManagement
             _allItems = allItems ?? throw new ArgumentNullException(nameof(allItems));
             _asBruikleen = asBruikleen;
 
-            // Clear any previous UI-only flags
-            foreach (var i in _allItems)
-                i.InPaklijst = false;
-
             RefreshLists();
 
             AvailableList.ItemsSource = _availableItems;
