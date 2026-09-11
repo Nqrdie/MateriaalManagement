@@ -18,7 +18,7 @@ namespace MeteriaalManagement
             Item = item ?? throw new ArgumentNullException(nameof(item));
 
             // Create an in-memory copy for editing so changes are only committed on Save.
-            _editingItem = new InventoryItem(item.Name, item.Code, item.Status, item.Location, item.Id, 1, item.Description)
+            _editingItem = new InventoryItem(item.Name, item.Code, item.Status, item.Location, item.Id, item.Quantity, item.Description)
             {
                 ContainerId = item.ContainerId,
                 GroupId = item.GroupId,
@@ -59,7 +59,7 @@ namespace MeteriaalManagement
             Item.Status = _editingItem.Status;
             Item.Location = _editingItem.Location;
             Item.Id = _editingItem.Id;
-            Item.Quantity = 1;
+            Item.Quantity = Math.Max(1, _editingItem.Quantity);
             Item.ContainerId = _editingItem.ContainerId;
             Item.GroupId = _editingItem.GroupId;
             Item.IsContainer = _editingItem.IsContainer;

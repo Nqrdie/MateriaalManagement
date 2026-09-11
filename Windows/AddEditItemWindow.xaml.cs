@@ -17,7 +17,7 @@ namespace MeteriaalManagement
             _asContainer = asContainer;
             Title = _asContainer ? "Nieuwe kist" : "Nieuw item";
             HeaderText.Text = _asContainer ? "Nieuwe kist" : "Nieuw item";
-            QuantityPanel.Visibility = _asContainer ? Visibility.Collapsed : Visibility.Visible;
+            QuantityPanel.Visibility = Visibility.Visible;
             CodeLabel.Text = _asContainer ? "Code" : "Code";
             // Populate location combobox
             LocationBox.ItemsSource = locations;
@@ -42,15 +42,14 @@ namespace MeteriaalManagement
 
             qty = Math.Max(1, qty);
             var resolvedLocation = string.IsNullOrWhiteSpace(location) ? "Onbekend" : location;
-            if (_asContainer)
+            var groupId = qty > 1 ? "G-" + Guid.NewGuid().ToString("N") : null;
+            for (var index = 0; index < qty; index++)
             {
-                Results.Add(new InventoryItem(name, code, InventoryStatus.Beschikbaar, resolvedLocation, string.Empty, 1, desc) { IsContainer = true });
-            }
-            else
-            {
-                var groupId = qty > 1 ? "G-" + Guid.NewGuid().ToString("N") : null;
-                for (var index = 0; index < qty; index++)
-                    Results.Add(new InventoryItem(name, code, InventoryStatus.Beschikbaar, resolvedLocation, string.Empty, 1, desc) { GroupId = groupId });
+                Results.Add(new InventoryItem(name, code, InventoryStatus.Beschikbaar, resolvedLocation, string.Empty, 1, desc)
+                {
+                    GroupId = groupId,
+                    IsContainer = _asContainer
+                });
             }
 
             Result = Results[0];
