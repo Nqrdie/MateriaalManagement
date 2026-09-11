@@ -92,10 +92,10 @@ namespace MeteriaalManagement
         }
 
 
-        private bool ShowLogin()
+        private bool ShowLogin(string? prefillUsername = null)
         {
             AccountService.EnsureDefaultAdmin();
-            var pw = new Password { Owner = this, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            var pw = new Password(prefillUsername) { Owner = this, WindowStartupLocation = WindowStartupLocation.CenterScreen };
             if (pw.ShowDialog() != true || pw.AuthenticatedAccount is null)
                 return false;
 
@@ -612,23 +612,63 @@ namespace MeteriaalManagement
                 DuplicateItem(item);
         }
 
+
+        private ContextMenu CreateThemedContextMenu()
+        {
+            var surface = TryFindResource("SurfaceBrush") as Brush ?? Brushes.Black;
+            var hover = TryFindResource("SurfaceHoverBrush") as Brush ?? surface;
+            var text = TryFindResource("TextBrush") as Brush ?? Brushes.White;
+            var border = TryFindResource("BorderBrushCustom") as Brush ?? Brushes.Orange;
+
+            var menu = new ContextMenu
+            {
+                Background = surface,
+                Foreground = text,
+                BorderBrush = border,
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(0)
+            };
+
+            var itemStyle = new Style(typeof(MenuItem));
+            itemStyle.Setters.Add(new Setter(Control.ForegroundProperty, text));
+            itemStyle.Setters.Add(new Setter(Control.BackgroundProperty, surface));
+            itemStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(14, 9, 14, 9)));
+            itemStyle.Setters.Add(new Setter(Control.MinWidthProperty, 220.0));
+            itemStyle.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
+
+            var borderFactory = new FrameworkElementFactory(typeof(Border));
+            borderFactory.Name = "MenuItemBorder";
+            borderFactory.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+            borderFactory.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
+
+            var presenterFactory = new FrameworkElementFactory(typeof(ContentPresenter));
+            presenterFactory.SetValue(ContentPresenter.ContentSourceProperty, "Header");
+            presenterFactory.SetValue(System.Windows.Documents.TextElement.ForegroundProperty, text);
+            presenterFactory.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            borderFactory.AppendChild(presenterFactory);
+
+            var template = new ControlTemplate(typeof(MenuItem)) { VisualTree = borderFactory };
+            var hoverTrigger = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+            hoverTrigger.Setters.Add(new Setter(Control.BackgroundProperty, hover, "MenuItemBorder"));
+            template.Triggers.Add(hoverTrigger);
+            itemStyle.Setters.Add(new Setter(Control.TemplateProperty, template));
+            menu.Resources.Add(typeof(MenuItem), itemStyle);
+
+            var separatorStyle = new Style(typeof(Separator));
+            separatorStyle.Setters.Add(new Setter(Control.BackgroundProperty, border));
+            separatorStyle.Setters.Add(new Setter(FrameworkElement.HeightProperty, 1.0));
+            separatorStyle.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(8, 4, 8, 4)));
+            menu.Resources.Add(typeof(Separator), separatorStyle);
+
+            return menu;
+        }
+
         private void CardAddButton_Click(object sender, RoutedEventArgs e)
         {
             if (sender is not Button { Tag: InventoryItem item } button)
                 return;
             var isContainer = item.IsContainer;
-            var menu = new ContextMenu
-            {
-                Background = TryFindResource("SurfaceBrush") as Brush ?? Brushes.Black,
-                Foreground = TryFindResource("TextBrush") as Brush ?? Brushes.White,
-                BorderBrush = TryFindResource("BorderBrushCustom") as Brush ?? Brushes.Orange,
-                BorderThickness = new Thickness(1)
-            };
-            var menuItemStyle = new Style(typeof(MenuItem));
-            menuItemStyle.Setters.Add(new Setter(Control.ForegroundProperty, TryFindResource("TextBrush") as Brush ?? Brushes.White));
-            menuItemStyle.Setters.Add(new Setter(Control.BackgroundProperty, TryFindResource("SurfaceBrush") as Brush ?? Brushes.Black));
-            menuItemStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(14, 8, 14, 8)));
-            menu.Resources.Add(typeof(MenuItem), menuItemStyle);
+            var menu = CreateThemedContextMenu();
             if (isContainer)
             {
                 var open = new MenuItem { Header = "Kist openen" };
@@ -660,13 +700,7 @@ namespace MeteriaalManagement
 
         private void AccountButton_Click(object sender, RoutedEventArgs e)
         {
-            var menu = new ContextMenu
-            {
-                Background = TryFindResource("SurfaceBrush") as Brush ?? Brushes.Black,
-                Foreground = TryFindResource("TextBrush") as Brush ?? Brushes.White,
-                BorderBrush = TryFindResource("BorderBrushCustom") as Brush ?? Brushes.Orange,
-                BorderThickness = new Thickness(1)
-            };
+            var menu = CreateThemedContextMenu();
 
             var switchAccount = new MenuItem { Header = "Veranderen van account" };
             switchAccount.Click += (_, _) => SwitchAccount();
@@ -691,7 +725,8 @@ namespace MeteriaalManagement
         {
             SaveInventoryToLocalJson();
             SaveLocationsToLocalJson();
-            if (!ShowLogin())
+            var previousUsername = _currentAccount?.Username;
+            if (!ShowLogin(previousUsername))
                 return false;
             ReloadForCurrentAccount();
             return true;

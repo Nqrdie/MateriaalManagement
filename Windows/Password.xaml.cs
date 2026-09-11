@@ -9,12 +9,20 @@ namespace MateriaalManagement.Windows
     {
         public UserAccount? AuthenticatedAccount { get; private set; }
 
-        public Password()
+        public Password(string? prefillUsername = null)
         {
             InitializeComponent();
             AccountService.EnsureDefaultAdmin();
             enterButton.IsEnabled = false;
-            usernameInput.Focus();
+            if (!string.IsNullOrWhiteSpace(prefillUsername))
+            {
+                usernameInput.Text = prefillUsername;
+                passwordInput.Focus();
+            }
+            else
+            {
+                usernameInput.Focus();
+            }
         }
 
         private void passwordInput_PasswordChanged(object sender, RoutedEventArgs e) => UpdateButtonState();
