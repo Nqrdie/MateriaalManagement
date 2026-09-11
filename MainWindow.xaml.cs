@@ -52,10 +52,15 @@ namespace MeteriaalManagement
         private ItemsControl? _itemsControl;
         private string _searchText = string.Empty;
         private string? _locationFilter;
+        private string? _activeContainerId;
+        private string? _activeStackKey;
+        private string _inventoryTitle = "Alle items";
 
         private readonly string _localFolder;
-        private readonly string _localJsonFile;
-        private readonly string _locationsJsonFile;
+        private string _localJsonFile;
+        private string _locationsJsonFile;
+        private UserAccount? _currentAccount;
+        private bool _isLoadingAccountData;
 
         // Statistics backing fields
         private int _totalCount;
@@ -67,10 +72,15 @@ namespace MeteriaalManagement
         public int InUseCount { get => _inUseCount; private set { if (_inUseCount != value) { _inUseCount = value; RaisePropertyChanged(nameof(InUseCount)); } } }
         public int AvailableCount { get => _availableCount; private set { if (_availableCount != value) { _availableCount = value; RaisePropertyChanged(nameof(AvailableCount)); } } }
         public int MaintenanceCount { get => _maintenanceCount; private set { if (_maintenanceCount != value) { _maintenanceCount = value; RaisePropertyChanged(nameof(MaintenanceCount)); } } }
+        public string InventoryTitle { get => _inventoryTitle; private set { if (_inventoryTitle != value) { _inventoryTitle = value; RaisePropertyChanged(nameof(InventoryTitle)); } } }
+        public bool IsInsideContainer => !string.IsNullOrWhiteSpace(_activeContainerId) || !string.IsNullOrWhiteSpace(_activeStackKey);
+        public string CurrentAccountName => _currentAccount?.Username ?? "Niet ingelogd";
+        public string CurrentAccountRole => _currentAccount?.RoleText ?? string.Empty;
+        public bool CurrentAccountIsAdmin => _currentAccount?.IsAdmin == true;
 
         public MainWindow()
         {
-            _localFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MateriaalManagement");
+            _localFolder = AccountService.LocalFolder;
             _localJsonFile = Path.Combine(_localFolder, "Volledige_spullendatalijst.json");
             _locationsJsonFile = Path.Combine(_localFolder, "locaties.json");
 
@@ -79,6 +89,64 @@ namespace MeteriaalManagement
 
             // Ensure the main initialization runs on Loaded; the password dialog is shown first inside MainWindow_Loaded
             Loaded += MainWindow_Loaded;
+        }
+
+
+        private bool ShowLogin()
+        {
+            AccountService.EnsureDefaultAdmin();
+            var pw = new Password { Owner = this, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            if (pw.ShowDialog() != true || pw.AuthenticatedAccount is null)
+                return false;
+
+            _currentAccount = pw.AuthenticatedAccount;
+            _localJsonFile = AccountService.GetInventoryFile(_currentAccount.Username);
+            _locationsJsonFile = AccountService.GetLocationsFile(_currentAccount.Username);
+            MigrateLegacyDataForAdmin();
+            RaisePropertyChanged(nameof(CurrentAccountName));
+            RaisePropertyChanged(nameof(CurrentAccountRole));
+            RaisePropertyChanged(nameof(CurrentAccountIsAdmin));
+            return true;
+        }
+
+        private void MigrateLegacyDataForAdmin()
+        {
+            if (_currentAccount is null || !_currentAccount.Username.Equals(AccountService.AdminUsername, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var legacyInventory = Path.Combine(_localFolder, "Volledige_spullendatalijst.json");
+            var legacyLocations = Path.Combine(_localFolder, "locaties.json");
+            if (!File.Exists(_localJsonFile) && File.Exists(legacyInventory))
+                File.Copy(legacyInventory, _localJsonFile, overwrite: false);
+            if (!File.Exists(_locationsJsonFile) && File.Exists(legacyLocations))
+                File.Copy(legacyLocations, _locationsJsonFile, overwrite: false);
+        }
+
+        private void ReloadForCurrentAccount()
+        {
+            _isLoadingAccountData = true;
+            try
+            {
+                InventoryItems.Clear();
+                Locations.Clear();
+                Locations.Add("X0.12");
+                Locations.Add("X2.05 Kantoor P&I");
+                Locations.Add("X2.13");
+                Locations.Add("Container");
+                Locations.Add("K11");
+                Locations.Add("Oirschot");
+                Locations.Add("Harskamp");
+                Locations.Add("MSI laptops SN");
+                Locations.Add("Stage Kantoren");
+                LoadLocationsFromLocalJson();
+                LoadInventoryFromLocalJson();
+            }
+            finally
+            {
+                _isLoadingAccountData = false;
+            }
+            ResetInventoryScope();
+            UpdateStatistics();
         }
 
         public void ExportFullInventory()
@@ -112,7 +180,8 @@ namespace MeteriaalManagement
                     Quantity = 1,
                     ContainerId = i.ContainerId,
                     GroupId = i.GroupId,
-                    Description = i.Description
+                    Description = i.Description,
+                    IsContainer = i.IsContainer
                 }).ToList()
             };
 
@@ -121,7 +190,7 @@ namespace MeteriaalManagement
                 File.WriteAllText(dialog.FileName,
                     JsonSerializer.Serialize(transfer, new JsonSerializerOptions { WriteIndented = true }),
                     Encoding.UTF8);
-                MessageBox.Show("Volledige inventaris geëxporteerd.", "Export voltooid", MessageBoxButton.OK, MessageBoxImage.Information);
+                // Export voltooid.
             }
             catch (Exception ex)
             {
@@ -164,7 +233,7 @@ namespace MeteriaalManagement
                     var status = Statuses.FirstOrDefault(s => s.Name == item.StatusName) ?? InventoryStatus.Beschikbaar;
                     var inventoryItem = new InventoryItem(item.Name ?? string.Empty, item.Code ?? string.Empty,
                         status, item.Location ?? "Onbekend", item.Id ?? string.Empty, 1,
-                        item.Description ?? string.Empty) { ContainerId = item.ContainerId, GroupId = item.GroupId };
+                        item.Description ?? string.Empty) { ContainerId = item.ContainerId, GroupId = item.GroupId, IsContainer = item.IsContainer };
                     InventoryItems.Add(inventoryItem);
                     SubscribeToItemChanges(inventoryItem);
                 }
@@ -173,7 +242,7 @@ namespace MeteriaalManagement
                 UpdateStatistics();
                 SaveInventoryToLocalJson();
                 SaveLocationsToLocalJson();
-                MessageBox.Show("Volledige inventaris geïmporteerd.", "Import voltooid", MessageBoxButton.OK, MessageBoxImage.Information);
+                // Import voltooid.
             }
             catch (Exception ex)
             {
@@ -184,20 +253,16 @@ namespace MeteriaalManagement
         private void MainWindow_Loaded(object? sender, RoutedEventArgs e)
         {
             // Show password dialog first. If user cancels or fails, close main window and skip initialization.
-            var pw = new Password { Owner = this, WindowStartupLocation = WindowStartupLocation.CenterScreen };
-            var pwResult = pw.ShowDialog();
-            if (pwResult != true)
+            if (!ShowLogin())
             {
-                // Close the main window if authentication failed or was cancelled
-                this.Close();
+                Close();
                 return;
             }
 
             // Prepare a view for filtering/sorting
             _inventoryView = CollectionViewSource.GetDefaultView(InventoryItems);
             _inventoryView.Filter = InventoryFilter;
-            _inventoryView.GroupDescriptions.Clear();
-            _inventoryView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(InventoryItem.GroupKey)));
+            ApplyInventoryGrouping();
 
             // Subscribe to collection / item changes so we persist locally
             InventoryItems.CollectionChanged -= InventoryItems_CollectionChanged;
@@ -257,13 +322,16 @@ namespace MeteriaalManagement
                     it.PropertyChanged -= Item_PropertyChanged;
             }
 
-            SaveInventoryToLocalJson();
+            _inventoryView?.Refresh();
+            if (!_isLoadingAccountData)
+                SaveInventoryToLocalJson();
             UpdateStatistics();
         }
 
         private void Locations_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
-            SaveLocationsToLocalJson();
+            if (!_isLoadingAccountData)
+                SaveLocationsToLocalJson();
         }
 
         private void SubscribeToItemChanges(InventoryItem item)
@@ -275,7 +343,9 @@ namespace MeteriaalManagement
         private void Item_PropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
             // Persist whenever an item property changes
-            SaveInventoryToLocalJson();
+            _inventoryView?.Refresh();
+            if (!_isLoadingAccountData)
+                SaveInventoryToLocalJson();
             UpdateStatistics();
         }
 
@@ -315,12 +385,62 @@ namespace MeteriaalManagement
             }
         }
 
+
+        private void ApplyInventoryGrouping()
+        {
+            if (_inventoryView is null)
+                return;
+
+            _inventoryView.GroupDescriptions.Clear();
+            if (string.IsNullOrWhiteSpace(_activeStackKey))
+                _inventoryView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(InventoryItem.GroupKey)));
+        }
+
+        private void ResetInventoryScope()
+        {
+            _locationFilter = null;
+            _activeContainerId = null;
+            _activeStackKey = null;
+            InventoryTitle = "Alle items";
+            ApplyInventoryGrouping();
+            RaisePropertyChanged(nameof(IsInsideContainer));
+            _inventoryView?.Refresh();
+            RefreshLocationButtonHighlights();
+        }
+
+        private void OpenStack(System.Windows.Data.CollectionViewGroup group)
+        {
+            if (group.ItemCount <= 1 || group.Items.Count == 0)
+                return;
+
+            if (group.Items[0] is not InventoryItem first)
+                return;
+
+            _activeStackKey = group.Name?.ToString();
+            _activeContainerId = null;
+            _locationFilter = null;
+            InventoryTitle = $"Stack: {first.Name} ({group.ItemCount} stuks)";
+            ApplyInventoryGrouping();
+            RaisePropertyChanged(nameof(IsInsideContainer));
+            _inventoryView?.Refresh();
+            RefreshLocationButtonHighlights();
+        }
+
+        private void StackHeader_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is FrameworkElement { DataContext: System.Windows.Data.CollectionViewGroup group })
+            {
+                OpenStack(group);
+                e.Handled = true;
+            }
+        }
+
         private void GenericButton_Click(object? sender, RoutedEventArgs e)
         {
             if (sender is not Button btn)
                 return;
 
-            if (btn.Tag is InventoryItem)
+            if (btn.Tag is InventoryItem || btn.Name == "AccountButton")
                 return;
 
             var text = ExtractButtonText(btn)?.Trim() ?? string.Empty;
@@ -329,10 +449,19 @@ namespace MeteriaalManagement
 
             var txtLower = text.ToLowerInvariant();
 
+            if (txtLower.Contains("terug"))
+                return;
+
             // Primary actions
             if (txtLower.Contains("nieuw item"))
             {
                 ShowAddItemWindow();
+                return;
+            }
+
+            if (txtLower.Contains("nieuwe kist") || txtLower.Contains("kist aanmaken"))
+            {
+                ShowAddContainerWindow();
                 return;
             }
 
@@ -389,13 +518,16 @@ namespace MeteriaalManagement
             // Treat other nav buttons as location filters; "Alle Locaties" clears
             if (text.Equals("Alle Locaties", StringComparison.OrdinalIgnoreCase))
             {
-                _locationFilter = null;
-                _inventoryView?.Refresh();
-                RefreshLocationButtonHighlights();
+                ResetInventoryScope();
                 return;
             }
 
             _locationFilter = text;
+            _activeContainerId = null;
+            _activeStackKey = null;
+            InventoryTitle = text;
+            ApplyInventoryGrouping();
+            RaisePropertyChanged(nameof(IsInsideContainer));
             _inventoryView?.Refresh();
             RefreshLocationButtonHighlights();
         }
@@ -410,24 +542,164 @@ namespace MeteriaalManagement
                 foreach (var newItem in dlg.Results)
                 {
                     if (string.IsNullOrWhiteSpace(newItem.Id))
-                        newItem.Id = (nextNumber++).ToString();
+                        newItem.Id = newItem.IsContainer ? $"KIST-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}" : (nextNumber++).ToString();
+                    if (!newItem.IsContainer && !string.IsNullOrWhiteSpace(_activeContainerId))
+                        newItem.ContainerId = _activeContainerId;
                     InventoryItems.Insert(0, newItem);
                 }
                 _inventoryView?.Refresh();
-                MessageBox.Show($"{dlg.Results.Count} item(s) toegevoegd.", "Item toegevoegd", MessageBoxButton.OK, MessageBoxImage.Information);
-
                 // Persist immediately
                 SaveInventoryToLocalJson();
                 UpdateStatistics();
             }
         }
 
-        private void ManageContainers_Click(object sender, RoutedEventArgs e)
+
+        private void ShowAddContainerWindow()
         {
-            var window = new ContainerManagerWindow(Containers, Locations, InventoryItems) { Owner = this };
-            window.ShowDialog();
+            var dlg = new AddEditItemWindow(Locations, asContainer: true) { Owner = this };
+            if (dlg.ShowDialog() == true && dlg.Results.Count > 0)
+            {
+                foreach (var container in dlg.Results)
+                {
+                    if (string.IsNullOrWhiteSpace(container.Id))
+                        container.Id = $"KIST-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+                    container.IsContainer = true;
+                    container.Status = InventoryStatus.Beschikbaar;
+                    InventoryItems.Insert(0, container);
+                }
+                _inventoryView?.Refresh();
+                SaveInventoryToLocalJson();
+                UpdateStatistics();
+            }
+        }
+
+        private void OpenContainer(InventoryItem container)
+        {
+            _activeContainerId = container.Id;
+            _activeStackKey = null;
+            _locationFilter = null;
+            InventoryTitle = $"Kist: {container.Name}";
+            ApplyInventoryGrouping();
+            RaisePropertyChanged(nameof(IsInsideContainer));
+            _inventoryView?.Refresh();
+            RefreshLocationButtonHighlights();
+        }
+
+        private void BackToAllItems_Click(object sender, RoutedEventArgs e)
+        {
+            ResetInventoryScope();
+        }
+
+        private void DuplicateItem(InventoryItem source)
+        {
+            var nextNumber = InventoryItems.Select(i => int.TryParse(i.Id, out var value) ? value : 0).DefaultIfEmpty(1000).Max() + 1;
+            var copy = new InventoryItem(source.Name + " kopie", source.Code, InventoryStatus.Beschikbaar, source.Location, source.IsContainer ? $"KIST-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}" : nextNumber.ToString(), 1, source.Description)
+            {
+                ContainerId = source.ContainerId,
+                GroupId = null,
+                IsContainer = source.IsContainer
+            };
+            InventoryItems.Insert(0, copy);
             _inventoryView?.Refresh();
             SaveInventoryToLocalJson();
+            UpdateStatistics();
+        }
+
+        private void DuplicateItem_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button { Tag: InventoryItem item })
+                DuplicateItem(item);
+        }
+
+        private void CardAddButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button { Tag: InventoryItem item } button)
+                return;
+            var isContainer = item.IsContainer;
+            var menu = new ContextMenu
+            {
+                Background = TryFindResource("SurfaceBrush") as Brush ?? Brushes.Black,
+                Foreground = TryFindResource("TextBrush") as Brush ?? Brushes.White,
+                BorderBrush = TryFindResource("BorderBrushCustom") as Brush ?? Brushes.Orange,
+                BorderThickness = new Thickness(1)
+            };
+            var menuItemStyle = new Style(typeof(MenuItem));
+            menuItemStyle.Setters.Add(new Setter(Control.ForegroundProperty, TryFindResource("TextBrush") as Brush ?? Brushes.White));
+            menuItemStyle.Setters.Add(new Setter(Control.BackgroundProperty, TryFindResource("SurfaceBrush") as Brush ?? Brushes.Black));
+            menuItemStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(14, 8, 14, 8)));
+            menu.Resources.Add(typeof(MenuItem), menuItemStyle);
+            if (isContainer)
+            {
+                var open = new MenuItem { Header = "Kist openen" };
+                open.Click += (_, _) => OpenContainer(item);
+                menu.Items.Add(open);
+                menu.Items.Add(new Separator());
+            }
+            var pak = new MenuItem { Header = isContainer ? "Kist toevoegen aan paklijst" : "Toevoegen aan paklijst" };
+            pak.Click += (_, _) => { if (CanSelectItem(item)) { item.InPaklijst = true; item.InBruikleen = false; } };
+            var bruik = new MenuItem { Header = isContainer ? "Kist toevoegen aan bruikleen" : "Toevoegen aan bruikleen" };
+            bruik.Click += (_, _) => { if (CanSelectItem(item)) { item.InBruikleen = true; item.InPaklijst = false; } };
+            menu.Items.Add(pak);
+            menu.Items.Add(bruik);
+            button.ContextMenu = menu;
+            menu.IsOpen = true;
+            e.Handled = true;
+        }
+
+        private bool CanSelectItem(InventoryItem item)
+        {
+            if (item.Status != InventoryStatus.Beschikbaar)
+            {
+                MessageBox.Show("Alleen beschikbare items kunnen worden toegevoegd.", "Niet beschikbaar", MessageBoxButton.OK, MessageBoxImage.Information);
+                return false;
+            }
+            return true;
+        }
+
+
+        private void AccountButton_Click(object sender, RoutedEventArgs e)
+        {
+            var menu = new ContextMenu
+            {
+                Background = TryFindResource("SurfaceBrush") as Brush ?? Brushes.Black,
+                Foreground = TryFindResource("TextBrush") as Brush ?? Brushes.White,
+                BorderBrush = TryFindResource("BorderBrushCustom") as Brush ?? Brushes.Orange,
+                BorderThickness = new Thickness(1)
+            };
+
+            var switchAccount = new MenuItem { Header = "Veranderen van account" };
+            switchAccount.Click += (_, _) => SwitchAccount();
+            var logout = new MenuItem { Header = "Uitloggen" };
+            logout.Click += (_, _) => { if (SwitchAccount() == false) Close(); };
+            menu.Items.Add(switchAccount);
+            menu.Items.Add(logout);
+
+            if (CurrentAccountIsAdmin)
+            {
+                menu.Items.Add(new Separator());
+                var users = new MenuItem { Header = "Gebruikers en rechten beheren" };
+                users.Click += (_, _) => new UserManagerWindow { Owner = this }.ShowDialog();
+                menu.Items.Add(users);
+            }
+
+            AccountButton.ContextMenu = menu;
+            menu.IsOpen = true;
+        }
+
+        private bool SwitchAccount()
+        {
+            SaveInventoryToLocalJson();
+            SaveLocationsToLocalJson();
+            if (!ShowLogin())
+                return false;
+            ReloadForCurrentAccount();
+            return true;
+        }
+
+        private void ManageContainers_Click(object sender, RoutedEventArgs e)
+        {
+            ShowAddContainerWindow();
         }
 
         private void AddItemToPaklijst_Click(object sender, RoutedEventArgs e)
@@ -479,6 +751,12 @@ namespace MeteriaalManagement
 
             if (border.DataContext is InventoryItem item)
             {
+                if (item.IsContainer)
+                {
+                    OpenContainer(item);
+                    return;
+                }
+
                 // Open item details window (editable + delete)
                 var dlg = new ItemDetailsWindow(item, Locations, Statuses) { Owner = this };
                 dlg.ShowDialog();
@@ -486,6 +764,8 @@ namespace MeteriaalManagement
                 // If deleted, remove from collection
                 if (dlg.IsDeleted)
                     InventoryItems.Remove(item);
+                if (dlg.IsDuplicated)
+                    DuplicateItem(item);
 
                 _inventoryView?.Refresh();
 
@@ -543,6 +823,21 @@ namespace MeteriaalManagement
         {
             if (obj is not InventoryItem item)
                 return true;
+
+            if (!string.IsNullOrEmpty(_activeStackKey))
+            {
+                if (!string.Equals(item.GroupKey, _activeStackKey, StringComparison.OrdinalIgnoreCase))
+                    return false;
+            }
+            else if (!string.IsNullOrEmpty(_activeContainerId))
+            {
+                if (!string.Equals(item.ContainerId, _activeContainerId, StringComparison.OrdinalIgnoreCase))
+                    return false;
+            }
+            else if (!string.IsNullOrEmpty(item.ContainerId))
+            {
+                return false;
+            }
 
             if (!string.IsNullOrEmpty(_locationFilter) && !string.Equals(item.Location, _locationFilter, StringComparison.OrdinalIgnoreCase))
                 return false;
@@ -652,7 +947,7 @@ namespace MeteriaalManagement
 
                 _inventoryView?.Refresh();
                 SaveInventoryToLocalJson();
-                MessageBox.Show("Paklijst ingelezen en items bijgewerkt.", "Import voltooid", MessageBoxButton.OK, MessageBoxImage.Information);
+                // Import voltooid.
             }
             catch (System.Exception ex)
             {
@@ -788,7 +1083,8 @@ namespace MeteriaalManagement
                     Quantity = 1,
                     ContainerId = i.ContainerId,
                     GroupId = i.GroupId,
-                    Description = i.Description
+                    Description = i.Description,
+                    IsContainer = i.IsContainer
                 }).ToList();
 
                 var opts = new JsonSerializerOptions { WriteIndented = true };
@@ -857,7 +1153,7 @@ namespace MeteriaalManagement
                     for (var index = 0; index < quantity; index++)
                     {
                         var id = quantity == 1 ? d.Id ?? string.Empty : $"{d.Id ?? Guid.NewGuid().ToString("N")}-{index + 1}";
-                        var item = new InventoryItem(d.Name ?? string.Empty, d.Code ?? string.Empty, status, string.IsNullOrWhiteSpace(d.Location) ? "Onbekend" : d.Location, id, 1, d.Description ?? string.Empty) { ContainerId = d.ContainerId, GroupId = groupId };
+                        var item = new InventoryItem(d.Name ?? string.Empty, d.Code ?? string.Empty, status, string.IsNullOrWhiteSpace(d.Location) ? "Onbekend" : d.Location, id, 1, d.Description ?? string.Empty) { ContainerId = d.ContainerId, GroupId = groupId, IsContainer = d.IsContainer };
                         InventoryItems.Add(item);
                         SubscribeToItemChanges(item);
                     }
@@ -893,13 +1189,14 @@ namespace MeteriaalManagement
                     Location = i.Location,
                     Id = i.Id,
                     Quantity = i.Quantity,
-                    Description = i.Description
+                    Description = i.Description,
+                    IsContainer = i.IsContainer
                 }).ToList();
 
                 var opts = new JsonSerializerOptions { WriteIndented = true };
                 var txt = JsonSerializer.Serialize(dto, opts);
                 File.WriteAllText(sfd.FileName, txt, Encoding.UTF8);
-                MessageBox.Show("JSON export opgeslagen.", "Export voltooid", MessageBoxButton.OK, MessageBoxImage.Information);
+                // Export voltooid.
             }
             catch (System.Exception ex)
             {
@@ -918,6 +1215,7 @@ namespace MeteriaalManagement
             public string? ContainerId { get; set; }
             public string? GroupId { get; set; }
             public string? Description { get; set; }
+            public bool IsContainer { get; set; }
         }
 
         private sealed class InventoryTransferDto
@@ -996,29 +1294,37 @@ namespace MeteriaalManagement
         private string? _containerId;
         private string? _groupId;
         private bool _inPaklijst;
+        private bool _inBruikleen;
+        private bool _isContainer;
 
-        public string Name { get => _name; set { if (_name != value) { _name = value; RaisePropertyChanged(nameof(Name)); } } }
-        public string Code { get => _code; set { if (_code != value) { _code = value; RaisePropertyChanged(nameof(Code)); } } }
+        public string Name { get => _name; set { if (_name != value) { _name = value; RaisePropertyChanged(nameof(Name)); RaisePropertyChanged(nameof(GroupKey)); RaisePropertyChanged(nameof(PaklijstName)); } } }
+        public string Code { get => _code; set { if (_code != value) { _code = value; RaisePropertyChanged(nameof(Code)); RaisePropertyChanged(nameof(GroupKey)); } } }
         public InventoryStatus Status { get => _status; set { if (_status != value) { _status = value; RaisePropertyChanged(nameof(Status)); RaisePropertyChanged(nameof(StatusText)); RaisePropertyChanged(nameof(StatusSortKey)); } } }
         public int StatusSortKey => Status?.Id ?? int.MaxValue;
 
-        public string StatusText => Status?.Name ?? "Onbekend";
-        public string GroupKey => !string.IsNullOrWhiteSpace(GroupId)
-            ? GroupId
-            : $"{Name}|{Code}|{Location}";
+        public string StatusText => IsContainer ? "Kist" : (Status?.Name ?? "Onbekend");
+        public string GroupKey => IsContainer
+            ? $"CONTAINER|{Id}"
+            : !string.IsNullOrWhiteSpace(GroupId)
+                ? $"GROUP|{ContainerId ?? string.Empty}|{Location}|{GroupId}"
+                : $"ITEM|{ContainerId ?? string.Empty}|{Location}|{Name}|{Code}";
 
-        public string Location { get => _location; set { if (_location != value) { _location = value; RaisePropertyChanged(nameof(Location)); } } }
-        public string? ContainerId { get => _containerId; set { if (_containerId != value) { _containerId = value; RaisePropertyChanged(nameof(ContainerId)); } } }
+        public string Location { get => _location; set { if (_location != value) { _location = value; RaisePropertyChanged(nameof(Location)); RaisePropertyChanged(nameof(GroupKey)); } } }
+        public string? ContainerId { get => _containerId; set { if (_containerId != value) { _containerId = value; RaisePropertyChanged(nameof(ContainerId)); RaisePropertyChanged(nameof(GroupKey)); RaisePropertyChanged(nameof(PaklijstName)); } } }
         public string? GroupId { get => _groupId; set { if (_groupId != value) { _groupId = value; RaisePropertyChanged(nameof(GroupId)); RaisePropertyChanged(nameof(GroupKey)); } } }
         public string Id { get => _id; set { if (_id != value) { _id = value; RaisePropertyChanged(nameof(Id)); } } }
         public int Quantity { get => _quantity; set { if (_quantity != value) { _quantity = value; RaisePropertyChanged(nameof(Quantity)); } } }
         public string Description { get => _description; set { if (_description != value) { _description = value; RaisePropertyChanged(nameof(Description)); } } }
 
         // New: whether this item is currently selected for a paklijst/bruikleen in UI
-        public bool InPaklijst { get => _inPaklijst; set { if (_inPaklijst != value) { _inPaklijst = value; RaisePropertyChanged(nameof(InPaklijst)); } } }
+        public bool InPaklijst { get => _inPaklijst; set { if (_inPaklijst != value) { _inPaklijst = value; RaisePropertyChanged(nameof(InPaklijst)); RaisePropertyChanged(nameof(SelectionBadge)); } } }
+        public bool InBruikleen { get => _inBruikleen; set { if (_inBruikleen != value) { _inBruikleen = value; RaisePropertyChanged(nameof(InBruikleen)); RaisePropertyChanged(nameof(SelectionBadge)); } } }
+        public bool IsContainer { get => _isContainer; set { if (_isContainer != value) { _isContainer = value; RaisePropertyChanged(nameof(IsContainer)); RaisePropertyChanged(nameof(StatusText)); RaisePropertyChanged(nameof(Icon)); RaisePropertyChanged(nameof(GroupKey)); RaisePropertyChanged(nameof(PaklijstName)); } } }
+        public string PaklijstName => IsContainer ? $"▣ {Name}" : (!string.IsNullOrWhiteSpace(ContainerId) ? $"   ↳ {Name}" : Name);
+        public string SelectionBadge => InPaklijst ? "Paklijst" : (InBruikleen ? "Bruikleen" : string.Empty);
 
         // Simple icon indicator based on first letter of Name or Code
-        public string Icon => !string.IsNullOrWhiteSpace(Name) ? Name.Substring(0, 1).ToUpperInvariant() : (!string.IsNullOrWhiteSpace(Code) ? Code.Substring(0, 1).ToUpperInvariant() : "•");
+        public string Icon => IsContainer ? "▣" : (!string.IsNullOrWhiteSpace(Name) ? Name.Substring(0, 1).ToUpperInvariant() : (!string.IsNullOrWhiteSpace(Code) ? Code.Substring(0, 1).ToUpperInvariant() : "•"));
 
         public InventoryItem(
             string name,
@@ -1037,6 +1343,7 @@ namespace MeteriaalManagement
             _quantity = quantity;
             _description = description;
             _inPaklijst = false;
+            _inBruikleen = false;
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;

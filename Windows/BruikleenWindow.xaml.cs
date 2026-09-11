@@ -68,7 +68,7 @@ namespace MeteriaalManagement
                                 || (it.Description?.Contains(_searchText, System.StringComparison.OrdinalIgnoreCase) ?? false);
 
             var isAvailableOrInSession = string.Equals(it.Status?.Name, InventoryStatus.Beschikbaar.Name, System.StringComparison.OrdinalIgnoreCase)
-                                         || _paklijstIds.Contains(it.Id);
+                                         || (!string.IsNullOrEmpty(it.Id) && _paklijstIds.Contains(it.Id));
 
             return matchesSearch && isAvailableOrInSession;
         }

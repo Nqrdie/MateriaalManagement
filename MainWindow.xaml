@@ -6,8 +6,8 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="MateriaalManagement"
-        Width="1536" Height="1024"
-        MinWidth="1100" MinHeight="720"
+        Width="1600" Height="1024"
+        MinWidth="1280" MinHeight="760"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBackgroundBrush}"
         Foreground="{DynamicResource TextBrush}">
@@ -38,17 +38,98 @@
 
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
 
+        <DataTemplate x:Key="StackHeaderCardTemplate">
+            <Border Width="280"
+                    Height="220"
+                    Margin="0,0,14,14"
+                    Padding="18"
+                    CornerRadius="12"
+                    Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderBrushCustom}"
+                    BorderThickness="1"
+                    Cursor="Hand"
+                    ToolTip="Klik om deze stack te openen"
+                    MouseLeftButtonUp="StackHeader_MouseLeftButtonUp">
+                <Border.RenderTransform>
+                    <ScaleTransform ScaleX="1" ScaleY="1"/>
+                </Border.RenderTransform>
+                <Border.Triggers>
+                    <EventTrigger RoutedEvent="MouseEnter">
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(ScaleTransform.ScaleX)" To="1.015" Duration="0:0:0.15"/>
+                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(ScaleTransform.ScaleY)" To="1.015" Duration="0:0:0.15"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </EventTrigger>
+                    <EventTrigger RoutedEvent="MouseLeave">
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(ScaleTransform.ScaleX)" To="1" Duration="0:0:0.15"/>
+                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(ScaleTransform.ScaleY)" To="1" Duration="0:0:0.15"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </EventTrigger>
+                </Border.Triggers>
+
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="88"/>
+                        <RowDefinition Height="1"/>
+                        <RowDefinition Height="52"/>
+                        <RowDefinition Height="1"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0">
+                        <Border Width="82" Height="82" CornerRadius="10" Background="{DynamicResource SurfaceHoverBrush}" HorizontalAlignment="Left">
+                            <TextBlock Text="▦" FontSize="42" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+                        </Border>
+                        <StackPanel Margin="98,4,0,0">
+                            <Viewbox Width="130" Height="24" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
+                                <TextBlock Text="{Binding Items[0].Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="NoWrap"/>
+                            </Viewbox>
+                            <TextBlock Text="{Binding Items[0].Code}" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,3,0,8"/>
+                            <Border Padding="9,4" CornerRadius="10" HorizontalAlignment="Left" Background="{DynamicResource PrimaryBrush}">
+                                <TextBlock Text="Stack" FontSize="12" Foreground="White"/>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+
+                    <Rectangle Grid.Row="1" Fill="{DynamicResource BorderBrushCustom}"/>
+                    <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="22"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="⌖" FontSize="20" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Items[0].Location}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis"/>
+                    </Grid>
+                    <Rectangle Grid.Row="3" Fill="{DynamicResource BorderBrushCustom}"/>
+                    <Grid Grid.Row="4">
+                        <TextBlock Text="Klik om stack te openen" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding ItemCount, StringFormat={}{0} stuks}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
         <Style x:Key="InventoryGroupStyle" TargetType="GroupItem">
-            <Setter Property="Margin" Value="0,0,0,18"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="GroupItem">
-                        <Expander IsExpanded="False" Background="Transparent" BorderThickness="0">
-                            <Expander.Header>
-                                <ContentControl Content="{Binding Items[0]}" ContentTemplate="{DynamicResource InventoryCardTemplate}"/>
-                            </Expander.Header>
-                            <ItemsPresenter/>
-                        </Expander>
+                        <Grid>
+                            <ContentControl x:Name="StackHeader"
+                                            Content="{Binding}"
+                                            ContentTemplate="{StaticResource StackHeaderCardTemplate}"/>
+                            <ItemsPresenter x:Name="SingleItemPresenter" Visibility="Collapsed"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding ItemCount}" Value="1">
+                                <Setter TargetName="StackHeader" Property="Visibility" Value="Collapsed"/>
+                                <Setter TargetName="SingleItemPresenter" Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -125,11 +206,17 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="ButtonBorder" Background="{DynamicResource PrimaryBrush}" CornerRadius="10">
+                            <Border.RenderTransform>
+                                <ScaleTransform ScaleX="1" ScaleY="1"/>
+                            </Border.RenderTransform>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="ButtonBorder" Property="Background" Value="{DynamicResource PrimaryHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.86"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -342,7 +429,18 @@
                                 </StackPanel>
                             </Border>
                         </StackPanel>
-                        <TextBlock Text="›" FontSize="28" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,0,4"/>
+                        <TextBlock Text="{Binding SelectionBadge}" FontSize="11" Foreground="White" Background="{DynamicResource PrimaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Top" Padding="7,3">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Style.Triggers>
+                                        <Trigger Property="Text" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </Grid>
 
                     <Rectangle Grid.Row="1" Fill="{DynamicResource BorderBrushCustom}"/>
@@ -359,8 +457,17 @@
                     <Rectangle Grid.Row="3" Fill="{DynamicResource BorderBrushCustom}"/>
 
                     <Grid Grid.Row="4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="88"/>
+                        </Grid.ColumnDefinitions>
                         <TextBlock Text="{Binding Id, StringFormat={}ID: {0}}" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding Quantity, StringFormat={}{0} stuks}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Quantity, StringFormat={}{0} stuks}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button Width="36" Height="36" Margin="0,0,8,0" Padding="0" Content="⧉" ToolTip="Dupliceren" Tag="{Binding}" Style="{StaticResource PrimaryButtonStyle}" Click="DuplicateItem_Click"/>
+                            <Button Width="36" Height="36" Padding="0" Content="＋" FontSize="20" FontWeight="Bold" ToolTip="Toevoegen aan lijst / kist openen" Tag="{Binding}" Style="{StaticResource PrimaryButtonStyle}" Click="CardAddButton_Click"/>
+                        </StackPanel>
                     </Grid>
                 </Grid>
             </Border>
@@ -403,10 +510,6 @@
                             <TextBlock Text="Alle Locaties" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button Width="150" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="ManageContainers_Click">
-                        <TextBlock Text="Kisten beheren" VerticalAlignment="Center"/>
-                    </Button>
-
                     <ItemsControl ItemsSource="{Binding Locations}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -418,55 +521,68 @@
                     </ItemsControl>
                     </StackPanel>
                 </ScrollViewer>
+
+                <Button x:Name="AccountButton" Grid.Row="2" Style="{StaticResource NavItemStyle}" VerticalAlignment="Bottom" Click="AccountButton_Click">
+                    <StackPanel>
+                        <TextBlock Text="{Binding CurrentAccountName}" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding CurrentAccountRole}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Button>
             </Grid>
         </Border>
 
         <!-- MAIN -->
         <Grid Grid.Column="1" Margin="36,28,36,24">
             <Grid.RowDefinitions>
-                <RowDefinition Height="86"/>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="120"/>
                 <RowDefinition Height="56"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
             <!-- Header -->
-            <Grid Grid.Row="0">
+            <Grid Grid.Row="0" Margin="0,0,0,16">
                 <StackPanel VerticalAlignment="Center"/>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <WrapPanel HorizontalAlignment="Right" VerticalAlignment="Center" ItemHeight="52">
 
-                    <Button Width="150" Style="{StaticResource PrimaryButtonStyle}" Click="ManageStatuses_Click">
+                    <Button Width="150" Margin="8,4" Style="{StaticResource PrimaryButtonStyle}" Click="ManageStatuses_Click">
                         <TextBlock Text="Statussen beheren" VerticalAlignment="Center"/>
                     </Button>
-                    <Button Width="150" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="ManageLocations_Click">
+                    <Button Width="150" Margin="8,4" Style="{StaticResource PrimaryButtonStyle}" Click="ManageLocations_Click">
                         <TextBlock Text="Locaties beheren" VerticalAlignment="Center"/>
                     </Button>
                     
-                    <Button Width="150" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="GenericButton_Click">
+                    <Button Width="150" Margin="8,4" Style="{StaticResource PrimaryButtonStyle}" Click="GenericButton_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="＋" FontSize="20" Margin="0,0,5,0"/>
                             <TextBlock Text="Nieuw item" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button Width="150" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="GenericButton_Click">
+                    <Button Width="150" Margin="8,4" Style="{StaticResource PrimaryButtonStyle}" Click="GenericButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="▣" FontSize="18" Margin="0,0,6,0"/>
+                            <TextBlock Text="Nieuwe kist" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Width="150" Margin="8,4" Style="{StaticResource PrimaryButtonStyle}" Click="GenericButton_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="Paklijst" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button Width="166" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="GenericButton_Click">
+                    <Button Width="166" Margin="8,4" Style="{StaticResource PrimaryButtonStyle}" Click="GenericButton_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="Bruikleen" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
 
                     <!-- Full inventory transfer -->
-                    <Button Width="260" Margin="18,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="GenericButton_Click">
+                    <Button Width="220" Margin="8,4" Style="{StaticResource PrimaryButtonStyle}" Click="GenericButton_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="⬇" FontSize="20" Margin="0,0,8,0"/>
                             <TextBlock Text="Volledig Inventaris" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                </StackPanel>
+                </WrapPanel>
             </Grid>
 
             <!-- Statistics -->
@@ -513,7 +629,10 @@
 
             <!-- Toolbar -->
             <Grid Grid.Row="2" VerticalAlignment="Center">
-                <TextBlock Text="Alle items" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="← Terug" Width="92" Height="34" Margin="0,0,12,0" Click="BackToAllItems_Click" Visibility="{Binding IsInsideContainer, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock Text="{Binding InventoryTitle}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                     <TextBox x:Name="SearchBox" Margin="0,0,20,0" HorizontalAlignment="Center" VerticalAlignment="Center" Width="310" Height="42" Style="{StaticResource SearchBoxStyle}" Text=""/>
                     <ComboBox Width="200" Height="42" Style="{StaticResource ToolbarComboBoxStyle}" SelectedIndex="0" SelectionChanged="ComboBox_SelectionChanged">

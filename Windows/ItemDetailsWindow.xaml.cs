@@ -10,6 +10,7 @@ namespace MeteriaalManagement
         public InventoryItem Item { get; }
         private InventoryItem _editingItem;
         public bool IsDeleted { get; private set; }
+        public bool IsDuplicated { get; private set; }
 
         public ItemDetailsWindow(InventoryItem item, IEnumerable<string> locations, IEnumerable<InventoryStatus> statuses)
         {
@@ -19,7 +20,9 @@ namespace MeteriaalManagement
             // Create an in-memory copy for editing so changes are only committed on Save.
             _editingItem = new InventoryItem(item.Name, item.Code, item.Status, item.Location, item.Id, 1, item.Description)
             {
-                ContainerId = item.ContainerId
+                ContainerId = item.ContainerId,
+                GroupId = item.GroupId,
+                IsContainer = item.IsContainer
             };
 
             // Use the editing copy as DataContext so Cancel truly discards changes
@@ -45,7 +48,7 @@ namespace MeteriaalManagement
             }
 
             Item.InPaklijst = true;
-            MessageBox.Show("Item toegevoegd aan de paklijst.", "Paklijst", MessageBoxButton.OK, MessageBoxImage.Information);
+            // Toegevoegd zonder extra popup.
         }
 
         private void Save_Click(object sender, RoutedEventArgs e)
@@ -58,6 +61,8 @@ namespace MeteriaalManagement
             Item.Id = _editingItem.Id;
             Item.Quantity = 1;
             Item.ContainerId = _editingItem.ContainerId;
+            Item.GroupId = _editingItem.GroupId;
+            Item.IsContainer = _editingItem.IsContainer;
             Item.Description = _editingItem.Description;
 
             DialogResult = true;
@@ -68,6 +73,13 @@ namespace MeteriaalManagement
         {
             // Discard edits by simply closing; original Item was not modified.
             DialogResult = false;
+            Close();
+        }
+
+        private void Duplicate_Click(object sender, RoutedEventArgs e)
+        {
+            IsDuplicated = true;
+            DialogResult = true;
             Close();
         }
 

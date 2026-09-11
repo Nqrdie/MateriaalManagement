@@ -9,10 +9,16 @@ namespace MeteriaalManagement
     {
         public InventoryItem? Result { get; private set; }
         public List<InventoryItem> Results { get; } = new();
+        private readonly bool _asContainer;
 
-        public AddEditItemWindow(IEnumerable<string> locations)
+        public AddEditItemWindow(IEnumerable<string> locations, bool asContainer = false)
         {
             InitializeComponent();
+            _asContainer = asContainer;
+            Title = _asContainer ? "Nieuwe kist" : "Nieuw item";
+            HeaderText.Text = _asContainer ? "Nieuwe kist" : "Nieuw item";
+            QuantityPanel.Visibility = _asContainer ? Visibility.Collapsed : Visibility.Visible;
+            CodeLabel.Text = _asContainer ? "Code" : "Code";
             // Populate location combobox
             LocationBox.ItemsSource = locations;
             if (LocationBox.Items.Count > 0)
@@ -36,9 +42,16 @@ namespace MeteriaalManagement
 
             qty = Math.Max(1, qty);
             var resolvedLocation = string.IsNullOrWhiteSpace(location) ? "Onbekend" : location;
-            var groupId = "G-" + Guid.NewGuid().ToString("N");
-            for (var index = 0; index < qty; index++)
-                Results.Add(new InventoryItem(name, code, InventoryStatus.Beschikbaar, resolvedLocation, string.Empty, 1, desc) { GroupId = groupId });
+            if (_asContainer)
+            {
+                Results.Add(new InventoryItem(name, code, InventoryStatus.Beschikbaar, resolvedLocation, string.Empty, 1, desc) { IsContainer = true });
+            }
+            else
+            {
+                var groupId = qty > 1 ? "G-" + Guid.NewGuid().ToString("N") : null;
+                for (var index = 0; index < qty; index++)
+                    Results.Add(new InventoryItem(name, code, InventoryStatus.Beschikbaar, resolvedLocation, string.Empty, 1, desc) { GroupId = groupId });
+            }
 
             Result = Results[0];
             DialogResult = true;
