@@ -361,6 +361,48 @@
             </Setter>
         </Style>
 
+        <Style x:Key="ToolbarToggleStyle" TargetType="ToggleButton">
+            <Setter Property="Height" Value="42"/>
+            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushCustom}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="ToggleBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10"
+                                Padding="{TemplateBinding Padding}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border x:Name="Indicator" Width="24" Height="14" CornerRadius="7" Background="{DynamicResource MutedTextBrush}" Margin="0,0,8,0">
+                                    <Ellipse x:Name="Knob" Width="10" Height="10" Fill="White" HorizontalAlignment="Left" Margin="2,2,0,2"/>
+                                </Border>
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ToggleBorder" Property="BorderBrush" Value="{DynamicResource BorderHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="ToggleBorder" Property="Background" Value="{DynamicResource PrimaryBrush}"/>
+                                <Setter TargetName="ToggleBorder" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                <Setter TargetName="Indicator" Property="Background" Value="{DynamicResource GoodBrush}"/>
+                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                                <Setter TargetName="Knob" Property="Margin" Value="0,2,2,2"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- ===== INVENTORY CARD ===== -->
         <DataTemplate x:Key="InventoryCardTemplate">
             <Border Width="280"
@@ -633,14 +675,29 @@
                     <Button Content="← Terug" Width="92" Height="34" Margin="0,0,12,0" Click="BackToAllItems_Click" Visibility="{Binding IsInsideContainer, Converter={StaticResource BoolToVis}}"/>
                     <TextBlock Text="{Binding InventoryTitle}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <TextBox x:Name="SearchBox" Margin="0,0,20,0" HorizontalAlignment="Center" VerticalAlignment="Center" Width="310" Height="42" Style="{StaticResource SearchBoxStyle}" Text=""/>
+                    <ToggleButton x:Name="ShowOnlyContainersToggle"
+                                  Width="140"
+                                  Margin="0,0,12,0"
+                                  Content="Alleen kisten"
+                                  Style="{StaticResource ToolbarToggleStyle}"
+                                  Checked="ShowOnlyContainersToggle_Changed"
+                                  Unchecked="ShowOnlyContainersToggle_Changed"/>
+                    <ToggleButton x:Name="StacksEnabledToggle"
+                                  Width="116"
+                                  Margin="0,0,20,0"
+                                  Content="Stacks"
+                                  IsChecked="True"
+                                  Style="{StaticResource ToolbarToggleStyle}"
+                                  Checked="StacksEnabledToggle_Changed"
+                                  Unchecked="StacksEnabledToggle_Changed"/>
                     <ComboBox Width="200" Height="42" Style="{StaticResource ToolbarComboBoxStyle}" SelectedIndex="0" SelectionChanged="ComboBox_SelectionChanged">
                         <ComboBoxItem Content="Sorteren op: Naam (A-Z)" />
                         <ComboBoxItem Content="Sorteren op: Locatie"/>
                         <ComboBoxItem Content="Sorteren op: Status"/>
                     </ComboBox>
-                </StackPanel>
+                </WrapPanel>
             </Grid>
 
             <!-- Cards -->

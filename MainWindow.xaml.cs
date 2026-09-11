@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -57,6 +58,8 @@ namespace MeteriaalManagement
         private string? _containerReturnStackKey;
         private string? _containerReturnStackTitle;
         private int _sortIndex = 0;
+        private bool _showOnlyContainers;
+        private bool _stacksEnabled = true;
         private string _inventoryTitle = "Alle items";
 
         private readonly string _localFolder;
@@ -389,6 +392,35 @@ namespace MeteriaalManagement
             }
         }
 
+        private void ShowOnlyContainersToggle_Changed(object sender, RoutedEventArgs e)
+        {
+            if (sender is ToggleButton toggle)
+            {
+                _showOnlyContainers = toggle.IsChecked == true;
+                RefreshInventoryView();
+            }
+        }
+
+        private void StacksEnabledToggle_Changed(object sender, RoutedEventArgs e)
+        {
+            if (sender is ToggleButton toggle)
+            {
+                _stacksEnabled = toggle.IsChecked == true;
+                if (!_stacksEnabled && !string.IsNullOrWhiteSpace(_activeStackKey))
+                {
+                    _activeStackKey = null;
+                    _containerReturnStackKey = null;
+                    _containerReturnStackTitle = null;
+                    InventoryTitle = string.IsNullOrWhiteSpace(_locationFilter) ? "Alle items" : _locationFilter;
+                    RaisePropertyChanged(nameof(IsInsideContainer));
+                    RefreshLocationButtonHighlights();
+                }
+
+                ApplyInventoryGrouping();
+                RefreshInventoryView();
+            }
+        }
+
 
         private void ApplyInventoryGrouping()
         {
@@ -396,7 +428,7 @@ namespace MeteriaalManagement
                 return;
 
             _inventoryView.GroupDescriptions.Clear();
-            if (string.IsNullOrWhiteSpace(_activeStackKey))
+            if (_stacksEnabled && string.IsNullOrWhiteSpace(_activeStackKey))
                 _inventoryView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(InventoryItem.GroupKey)));
         }
 
@@ -1001,6 +1033,9 @@ namespace MeteriaalManagement
             }
 
             if (!string.IsNullOrEmpty(_locationFilter) && !string.Equals(item.Location, _locationFilter, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            if (_showOnlyContainers && !item.IsContainer)
                 return false;
 
             if (!string.IsNullOrEmpty(_searchText))
