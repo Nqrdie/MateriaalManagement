@@ -111,17 +111,8 @@ namespace MeteriaalManagement
 
             File.WriteAllText(sfd.FileName, sb.ToString(), Encoding.UTF8);
 
-            // Mark exported items as Bruikleen and clear temporary selection
-            foreach (var it in pakItems)
-            {
-                it.Status = InventoryStatus.Bruikleen;
-                it.InPaklijst = false;
-                _paklijstIds.Remove(it.Id);
-            }
-
+            // Alleen downloaden: de status blijft ongewijzigd totdat de gebruiker expliciet voltooit.
             _availableView.Refresh();
-
-            MessageBox.Show("Bruikleen is opgeslagen als CSV.", "Export voltooid", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private void ImportReturnCsv_Click(object sender, RoutedEventArgs e)
@@ -205,17 +196,8 @@ namespace MeteriaalManagement
 
                 File.WriteAllText(sfd.FileName, sb.ToString(), Encoding.UTF8);
 
-                // Mark exported items as Bruikleen and clear temporary selection
-                foreach (var it in items)
-                {
-                    it.Status = InventoryStatus.Bruikleen;
-                    it.InPaklijst = false;
-                    _paklijstIds.Remove(it.Id);
-                }
-
+                // Alleen downloaden: de status blijft ongewijzigd totdat de gebruiker expliciet voltooit.
                 _availableView.Refresh();
-
-                MessageBox.Show("Bruikleen overeenkomst opgeslagen (tekstbestand).", "Gereed", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (System.Exception ex)
             {

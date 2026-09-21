@@ -99,6 +99,11 @@ namespace MeteriaalManagement
             PasswordHash = HashPassword(password)
         };
 
+        public static void SetPassword(UserAccount account, string password)
+        {
+            account.PasswordHash = HashPassword(password);
+        }
+
         public static UserAccount? Authenticate(string username, string password)
         {
             var accounts = LoadAccounts();

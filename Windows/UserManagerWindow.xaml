@@ -1,10 +1,71 @@
 <Window x:Class="MeteriaalManagement.UserManagerWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Gebruikers beheren" Width="760" Height="520" MinWidth="680" MinHeight="460"
+        Title="Gebruikers beheren"
+        Width="880" Height="600" MinWidth="760" MinHeight="520"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBackgroundBrush}"
         Foreground="{DynamicResource TextBrush}">
+    <Window.Resources>
+        <Style x:Key="UserCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushCustom}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="16"/>
+        </Style>
+
+        <Style TargetType="DataGrid">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushCustom}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="RowBackground" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="AlternatingRowBackground" Value="#2D2D2D"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="#3E3E3E"/>
+            <Setter Property="VerticalGridLinesBrush" Value="#3E3E3E"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="CanUserResizeRows" Value="False"/>
+        </Style>
+
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="{DynamicResource SidebarBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushCustom}"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <Style TargetType="DataGridRow">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="MinHeight" Value="38"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource PrimaryBrush}"/>
+                    <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style TargetType="DataGridCell">
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
     <Grid Margin="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -12,30 +73,96 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TextBlock Text="Gebruikers en rechten" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,18"/>
+        <StackPanel Margin="0,0,0,18">
+            <TextBlock Text="Gebruikers en rechten" FontSize="26" FontWeight="SemiBold"/>
+            <TextBlock Text="Voeg lokale gebruikers toe, pas rechten aan en wijzig wachtwoorden zonder het hoofdaccount te verwijderen."
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       TextWrapping="Wrap"
+                       Margin="0,6,0,0"/>
+        </StackPanel>
 
-        <DataGrid Grid.Row="1" x:Name="UsersGrid" AutoGenerateColumns="False" CanUserAddRows="False" SelectionMode="Single"
-                  Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource BorderBrushCustom}">
-            <DataGrid.Columns>
-                <DataGridTextColumn Header="Gebruiker" Binding="{Binding Username}" Width="*" IsReadOnly="True"/>
-                <DataGridCheckBoxColumn Header="Admin" Binding="{Binding IsAdmin, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
-                <DataGridTextColumn Header="Rol" Binding="{Binding RoleText}" Width="120" IsReadOnly="True"/>
-            </DataGrid.Columns>
-        </DataGrid>
-
-        <Grid Grid.Row="2" Margin="0,18,0,0">
+        <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="120"/>
-                <ColumnDefinition Width="120"/>
-                <ColumnDefinition Width="120"/>
+                <ColumnDefinition Width="*" MinWidth="390"/>
+                <ColumnDefinition Width="300"/>
             </Grid.ColumnDefinitions>
-            <TextBox x:Name="UsernameBox" Height="38" Margin="0,0,8,0" VerticalContentAlignment="Center" ToolTip="Nieuwe gebruikersnaam"/>
-            <PasswordBox Grid.Column="1" x:Name="PasswordBox" Height="38" Margin="0,0,8,0" VerticalContentAlignment="Center" ToolTip="Wachtwoord"/>
-            <CheckBox Grid.Column="2" x:Name="AdminBox" Content="Admin" VerticalAlignment="Center" Margin="8,0"/>
-            <Button Grid.Column="3" Content="Toevoegen" Style="{StaticResource PrimaryButtonStyle}" Margin="8,0" Click="Add_Click"/>
-            <Button Grid.Column="4" Content="Verwijderen" Margin="8,0,0,0" Click="Delete_Click"/>
+
+            <Border Style="{StaticResource UserCardStyle}" Margin="0,0,16,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Text="Accounts" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12"/>
+
+                    <DataGrid Grid.Row="1"
+                              x:Name="UsersGrid"
+                              AutoGenerateColumns="False"
+                              CanUserAddRows="False"
+                              SelectionMode="Single"
+                              SelectionChanged="UsersGrid_SelectionChanged">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Gebruiker" Binding="{Binding Username}" Width="*" IsReadOnly="True"/>
+                            <DataGridCheckBoxColumn Header="Admin" Binding="{Binding IsAdmin, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="90"/>
+                            <DataGridTextColumn Header="Rol" Binding="{Binding RoleText}" Width="100" IsReadOnly="True"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Style="{StaticResource UserCardStyle}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Text="Gebruiker toevoegen / aanpassen" FontSize="18" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Row="1"
+                               Text="Selecteer een account om deze aan te passen. Laat wachtwoord leeg als je het niet wilt wijzigen."
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,6,0,16"/>
+
+                    <StackPanel Grid.Row="2" Margin="0,0,0,12">
+                        <TextBlock Text="Gebruikersnaam" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,5"/>
+                        <TextBox x:Name="UsernameBox" Height="38" VerticalContentAlignment="Center"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="3" Margin="0,0,0,12">
+                        <TextBlock Text="Wachtwoord" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,5"/>
+                        <PasswordBox x:Name="PasswordBox" Height="38" VerticalContentAlignment="Center"/>
+                    </StackPanel>
+
+                    <CheckBox Grid.Row="4" x:Name="AdminBox" Content="Adminrechten" VerticalAlignment="Center" Margin="0,2,0,16"/>
+
+                    <WrapPanel Grid.Row="5">
+                        <Button Content="Toevoegen" Style="{StaticResource PrimaryButtonStyle}" MinWidth="118" Margin="0,0,8,8" Click="Add_Click"/>
+                        <Button Content="Opslaan" MinWidth="100" Margin="0,0,8,8" Click="SaveSelected_Click"/>
+                        <Button Content="Wissen" MinWidth="90" Margin="0,0,0,8" Click="ClearForm_Click"/>
+                    </WrapPanel>
+
+                    <TextBlock Grid.Row="6"
+                               x:Name="StatusTextBlock"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,4,0,0"/>
+
+                    <Button Grid.Row="7" Content="Verwijderen" HorizontalAlignment="Stretch" Margin="0,16,0,0" Click="Delete_Click"/>
+                </Grid>
+            </Border>
         </Grid>
+
+        <TextBlock Grid.Row="2"
+                   Text="Het admin-hoofdaccount blijft beschermd. Wijzigingen worden lokaal opgeslagen."
+                   Foreground="{DynamicResource MutedTextBrush}"
+                   Margin="0,14,0,0"/>
     </Grid>
 </Window>
