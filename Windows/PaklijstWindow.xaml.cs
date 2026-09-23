@@ -45,7 +45,6 @@ namespace MeteriaalManagement
             HeaderSelected.Text = _asBruikleen ? "Items in bruikleen" : "Items in paklijst";
             AddButton.Content = _asBruikleen ? "Toevoegen aan bruikleen" : "Toevoegen aan paklijst";
             RemoveButton.Content = _asBruikleen ? "Verwijderen uit bruikleen" : "Verwijderen uit paklijst";
-            ExportButton.Content = _asBruikleen ? "Download bruikleen" : "Download paklijst";
             CompleteButton.Content = _asBruikleen ? "Bruikleen voltooien" : "Paklijst voltooien";
         }
 
@@ -163,12 +162,14 @@ namespace MeteriaalManagement
             RefreshLists();
         }
 
-        private void ExportButton_Click(object sender, RoutedEventArgs e)
+        private void ExportButton_Click(object sender, RoutedEventArgs e) => DownloadCurrentList();
+
+        private bool DownloadCurrentList()
         {
             if (_paklijstItems.Count == 0)
             {
-                MessageBox.Show("Er zijn geen items in de paklijst om te downloaden.", "Leeg", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
+                MessageBox.Show("Er zijn geen items in de lijst om te downloaden.", "Leeg", MessageBoxButton.OK, MessageBoxImage.Information);
+                return false;
             }
 
             var sfd = new SaveFileDialog
@@ -178,7 +179,7 @@ namespace MeteriaalManagement
                 Title = _asBruikleen ? "Bruikleen downloaden" : "Paklijst downloaden"
             };
 
-            if (sfd.ShowDialog() != true) return;
+            if (sfd.ShowDialog() != true) return false;
 
             try
             {
@@ -207,10 +208,12 @@ namespace MeteriaalManagement
                     File.WriteAllText(sfd.FileName, sb.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
                 // Bestand opgeslagen.
                 RefreshLists();
+                return true;
             }
             catch (Exception ex)
             {
                 MessageBox.Show($"Fout bij exporteren: {ex.Message}", "Fout", MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
             }
         }
 
@@ -445,6 +448,10 @@ namespace MeteriaalManagement
                 MessageBox.Show("De lijst is leeg.", "Leeg", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
+
+            var prompt = new DownloadPromptWindow(_asBruikleen ? "Bruikleen" : "Paklijst") { Owner = this };
+            if (prompt.ShowDialog() == true && prompt.ShouldDownload)
+                DownloadCurrentList();
 
             var targetStatus = _asBruikleen ? InventoryStatus.Bruikleen : InventoryStatus.InGebruik;
             foreach (var item in _paklijstItems.ToList())

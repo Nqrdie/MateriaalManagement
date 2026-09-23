@@ -886,7 +886,7 @@ namespace MeteriaalManagement
                 if (item.IsContainer)
                     ExpandContainerQuantity(item);
                 else
-                    item.Quantity = 1;
+                    ExpandItemQuantity(item);
             }
 
             if (dlg.IsDuplicated)
@@ -895,6 +895,30 @@ namespace MeteriaalManagement
             RefreshInventoryView();
             SaveInventoryToLocalJson();
             UpdateStatistics();
+        }
+
+        private void ExpandItemQuantity(InventoryItem item)
+        {
+            var requestedQuantity = Math.Max(1, item.Quantity);
+            item.Quantity = 1;
+            if (requestedQuantity <= 1)
+                return;
+
+            var nextNumber = InventoryItems.Select(i => int.TryParse(i.Id, out var value) ? value : 0).DefaultIfEmpty(1000).Max() + 1;
+            var groupId = string.IsNullOrWhiteSpace(item.GroupId) ? "G-" + Guid.NewGuid().ToString("N") : item.GroupId;
+            item.GroupId = groupId;
+
+            for (var index = 1; index < requestedQuantity; index++)
+            {
+                InventoryItems.Add(new InventoryItem(item.Name, item.Code, item.Status, item.Location, (nextNumber++).ToString(), 1, item.Description)
+                {
+                    ContainerId = item.ContainerId,
+                    GroupId = groupId,
+                    IsContainer = item.IsContainer,
+                    InPaklijst = item.InPaklijst,
+                    InBruikleen = item.InBruikleen
+                });
+            }
         }
 
         private void ExpandContainerQuantity(InventoryItem container)

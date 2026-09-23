@@ -1,0 +1,47 @@
+<Window x:Class="MeteriaalManagement.DownloadPromptWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Lijst downloaden"
+        Width="520" Height="280"
+        MinWidth="500" MinHeight="260"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource TextBrush}">
+    <Border Margin="24"
+            Padding="22"
+            CornerRadius="14"
+            Background="{DynamicResource SurfaceBrush}"
+            BorderBrush="{DynamicResource BorderBrushCustom}"
+            BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                <Border Width="46" Height="46" CornerRadius="12" Background="{DynamicResource PrimaryBrush}" Margin="0,0,14,0">
+                    <TextBlock Text="↓" FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White"/>
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="TitleText" Text="Lijst downloaden?" FontSize="22" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="SubtitleText" Text="Je staat op het punt de lijst te voltooien." Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,3,0,0"/>
+                </StackPanel>
+            </StackPanel>
+
+            <TextBlock x:Name="MessageText"
+                       Grid.Row="1"
+                       Text="Wil je eerst een Excel- of CSV-bestand opslaan? Daarna wordt de lijst voltooid en verdwijnen de geselecteerde items uit deze lijst."
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextBrush}"
+                       Margin="0,4,0,16"/>
+
+            <WrapPanel Grid.Row="2" HorizontalAlignment="Right">
+                <Button MinWidth="120" Margin="8,0,0,0" Click="No_Click">Niet downloaden</Button>
+                <Button MinWidth="130" Margin="8,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="Yes_Click">Downloaden</Button>
+            </WrapPanel>
+        </Grid>
+    </Border>
+</Window>

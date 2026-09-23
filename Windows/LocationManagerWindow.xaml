@@ -1,38 +1,64 @@
 <Window x:Class="MeteriaalManagement.LocationManagerWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Locaties beheren" Width="520" Height="420" MinWidth="500" MinHeight="390" WindowStartupLocation="CenterOwner"
+        Title="Locaties beheren"
+        Width="600" Height="500"
+        MinWidth="540" MinHeight="440"
+        WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBackgroundBrush}"
         Foreground="{DynamicResource TextBrush}">
-    <Grid Margin="16">
+    <Grid Margin="24">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <ListBox x:Name="LocationList"
-                 ItemsSource="{Binding}"
-                 Background="{DynamicResource SurfaceBrush}"
-                 Foreground="{DynamicResource TextBrush}"
-                 BorderBrush="{DynamicResource BorderBrushCustom}"
-                 BorderThickness="1"
-                 SelectionChanged="LocationList_SelectionChanged"/>
+        <StackPanel Margin="0,0,0,16">
+            <TextBlock Text="Locaties beheren" FontSize="24" FontWeight="SemiBold"/>
+            <TextBlock Text="Selecteer een locatie om de naam aan te passen of voeg een nieuwe opslagplek toe."
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       TextWrapping="Wrap"
+                       Margin="0,6,0,0"/>
+        </StackPanel>
 
-        <StackPanel Grid.Row="1" Margin="0,12,0,0">
-            <TextBlock Text="Naam" Margin="0,0,0,4"/>
-            <TextBox x:Name="LocationNameBox"
-                     Height="36"
-                     Background="{DynamicResource SurfaceBrush}"
+        <Border Grid.Row="1"
+                Padding="12"
+                CornerRadius="12"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrushCustom}"
+                BorderThickness="1">
+            <ListBox x:Name="LocationList"
+                     ItemsSource="{Binding}"
+                     Background="Transparent"
                      Foreground="{DynamicResource TextBrush}"
-                     BorderBrush="{DynamicResource BorderBrushCustom}"/>
-        </StackPanel>
+                     BorderThickness="0"
+                     SelectionChanged="LocationList_SelectionChanged"/>
+        </Border>
 
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-            <Button Width="100" Margin="6,0" Click="Add_Click" Style="{StaticResource PrimaryButtonStyle}">Toevoegen</Button>
-            <Button Width="100" Margin="6,0" Click="Edit_Click">Opslaan</Button>
-            <Button Width="100" Margin="6,0" Click="Delete_Click">Verwijderen</Button>
-            <Button Width="90" Margin="6,0" Click="Close_Click">Sluiten</Button>
-        </StackPanel>
+        <Border Grid.Row="2"
+                Margin="0,16,0,0"
+                Padding="16"
+                CornerRadius="12"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrushCustom}"
+                BorderThickness="1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="90"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Naam" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                <TextBox x:Name="LocationNameBox" Grid.Column="1" Height="36"/>
+            </Grid>
+        </Border>
+
+        <WrapPanel Grid.Row="3" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button MinWidth="105" Margin="8,0,0,8" Click="Close_Click">Sluiten</Button>
+            <Button MinWidth="115" Margin="8,0,0,8" Click="Delete_Click">Verwijderen</Button>
+            <Button MinWidth="105" Margin="8,0,0,8" Click="Edit_Click">Opslaan</Button>
+            <Button MinWidth="115" Margin="8,0,0,8" Click="Add_Click" Style="{StaticResource PrimaryButtonStyle}">Toevoegen</Button>
+        </WrapPanel>
     </Grid>
 </Window>

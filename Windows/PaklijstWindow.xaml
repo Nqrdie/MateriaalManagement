@@ -63,7 +63,6 @@
 
         <StackPanel Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="16,0,0,0">
             <Button Width="190" Margin="0,8" Click="ImportButton_Click">Retour importeren</Button>
-            <Button x:Name="ExportButton" Width="190" Margin="0,8" Click="ExportButton_Click">Download paklijst</Button>
             <Button x:Name="CompleteButton" Width="190" Margin="0,8" Style="{StaticResource PrimaryButtonStyle}" Click="CompleteButton_Click">Paklijst voltooien</Button>
             <Button x:Name="RemoveButton" Width="190" Margin="0,8" Click="RemoveButton_Click">Verwijder item</Button>
             <Button Width="190" Margin="0,8" Click="ClearButton_Click">Verwijder selectie</Button>
