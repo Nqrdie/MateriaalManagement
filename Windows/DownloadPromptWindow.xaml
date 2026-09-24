@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Lijst downloaden"
         Width="520" Height="280"
-        MinWidth="500" MinHeight="260"
+        MinWidth="500" MinHeight="300"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBackgroundBrush}"
