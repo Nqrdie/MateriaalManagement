@@ -59,12 +59,19 @@ namespace MeteriaalManagement
         private string? _containerReturnStackTitle;
         private int _sortIndex = 0;
         private bool _showOnlyContainers;
-        private bool _stacksEnabled = true;
-        private string _inventoryTitle = "Alle items";
+        private bool _stacksEnabled = false;
+        private bool _isHomeScreen = true;
+        private bool _isLogsScreen;
+        private string _inventoryTitle = "Start";
+        private string _selectedLogUser = "Alle gebruikers";
+        private readonly ObservableCollection<ChangeLogEntry> _changeLogs = new();
+        public ObservableCollection<string> LogUsers { get; } = new();
+        public ObservableCollection<ChangeLogEntry> VisibleLogs { get; } = new();
 
         private readonly string _localFolder;
         private string _localJsonFile;
         private string _locationsJsonFile;
+        private string _logsJsonFile;
         private UserAccount? _currentAccount;
         private bool _isLoadingAccountData;
 
@@ -80,6 +87,12 @@ namespace MeteriaalManagement
         public int MaintenanceCount { get => _maintenanceCount; private set { if (_maintenanceCount != value) { _maintenanceCount = value; RaisePropertyChanged(nameof(MaintenanceCount)); } } }
         public string InventoryTitle { get => _inventoryTitle; private set { if (_inventoryTitle != value) { _inventoryTitle = value; RaisePropertyChanged(nameof(InventoryTitle)); } } }
         public bool IsInsideContainer => !string.IsNullOrWhiteSpace(_activeContainerId) || !string.IsNullOrWhiteSpace(_activeStackKey);
+        public bool IsInsideActiveContainer => !string.IsNullOrWhiteSpace(_activeContainerId);
+        public bool IsHomeScreen { get => _isHomeScreen; private set { if (_isHomeScreen != value) { _isHomeScreen = value; RaisePropertyChanged(nameof(IsHomeScreen)); RaisePropertyChanged(nameof(IsInventoryVisible)); RaisePropertyChanged(nameof(IsMainChromeHidden)); } } }
+        public bool IsLogsScreen { get => _isLogsScreen; private set { if (_isLogsScreen != value) { _isLogsScreen = value; RaisePropertyChanged(nameof(IsLogsScreen)); RaisePropertyChanged(nameof(IsInventoryVisible)); RaisePropertyChanged(nameof(IsMainChromeHidden)); } } }
+        public bool IsMainChromeHidden => IsHomeScreen || IsLogsScreen;
+        public bool IsInventoryVisible => !IsHomeScreen && !IsLogsScreen;
+        public string SelectedLogUser { get => _selectedLogUser; set { if (_selectedLogUser != value) { _selectedLogUser = value; RaisePropertyChanged(nameof(SelectedLogUser)); RefreshVisibleLogs(); } } }
         public string CurrentAccountName => _currentAccount?.Username ?? "Niet ingelogd";
         public string CurrentAccountRole => _currentAccount?.RoleText ?? string.Empty;
         public bool CurrentAccountIsAdmin => _currentAccount?.IsAdmin == true;
@@ -89,6 +102,7 @@ namespace MeteriaalManagement
             _localFolder = AccountService.LocalFolder;
             _localJsonFile = Path.Combine(_localFolder, "Volledige_spullendatalijst.json");
             _locationsJsonFile = Path.Combine(_localFolder, "locaties.json");
+            _logsJsonFile = Path.Combine(_localFolder, "wijzigingslogboek.json");
 
             InitializeComponent();
             DataContext = this;
@@ -108,7 +122,7 @@ namespace MeteriaalManagement
             _currentAccount = pw.AuthenticatedAccount;
             _localJsonFile = AccountService.GetInventoryFile(_currentAccount.Username);
             _locationsJsonFile = AccountService.GetLocationsFile(_currentAccount.Username);
-            MigrateLegacyDataForAdmin();
+            _logsJsonFile = AccountService.GetLogsFile(_currentAccount.Username);
             RaisePropertyChanged(nameof(CurrentAccountName));
             RaisePropertyChanged(nameof(CurrentAccountRole));
             RaisePropertyChanged(nameof(CurrentAccountIsAdmin));
@@ -146,12 +160,13 @@ namespace MeteriaalManagement
                 Locations.Add("Stage Kantoren");
                 LoadLocationsFromLocalJson();
                 LoadInventoryFromLocalJson();
+            LoadLogsFromLocalJson();
             }
             finally
             {
                 _isLoadingAccountData = false;
             }
-            ResetInventoryScope();
+            ShowHomeScreen();
             UpdateStatistics();
         }
 
@@ -174,7 +189,8 @@ namespace MeteriaalManagement
                 {
                     Id = s.Id,
                     Name = s.Name,
-                    ColorHex = s.ColorHex
+                    ColorHex = s.ColorHex,
+                    IsUsableForLists = s.IsUsableForLists
                 }).ToList(),
                 Items = InventoryItems.Select(i => new InventoryItemDto
                 {
@@ -215,6 +231,9 @@ namespace MeteriaalManagement
             if (dialog.ShowDialog() != true)
                 return;
 
+            if (!Confirm("Volledige inventaris importeren en huidige data aanpassen?", "Bevestig import"))
+                return;
+
             try
             {
                 var transfer = JsonSerializer.Deserialize<InventoryTransferDto>(
@@ -230,7 +249,7 @@ namespace MeteriaalManagement
                 {
                     Statuses.Clear();
                     foreach (var status in transfer.Statuses)
-                        Statuses.Add(new InventoryStatus(status.Id, status.Name ?? "Onbekend", status.ColorHex ?? "Gray"));
+                        Statuses.Add(new InventoryStatus(status.Id, status.Name ?? "Onbekend", status.ColorHex ?? "Gray", status.IsUsableForLists));
                 }
 
                 InventoryItems.Clear();
@@ -246,6 +265,7 @@ namespace MeteriaalManagement
 
                 RefreshInventoryView();
                 UpdateStatistics();
+                AppendLog("Import", $"Volledige inventaris geïmporteerd uit {Path.GetFileName(dialog.FileName)}");
                 SaveInventoryToLocalJson();
                 SaveLocationsToLocalJson();
                 // Import voltooid.
@@ -358,10 +378,23 @@ namespace MeteriaalManagement
 
         private void UpdateStatistics()
         {
-            TotalCount = InventoryItems.Count;
-            InUseCount = InventoryItems.Count(i => i.Status == InventoryStatus.InGebruik);
-            AvailableCount = InventoryItems.Count(i => i.Status == InventoryStatus.Beschikbaar);
-            MaintenanceCount = InventoryItems.Count(i => i.Status == InventoryStatus.Onderhoud);
+            var scopedItems = InventoryItems.Where(IsInCurrentStatisticsScope).ToList();
+            TotalCount = scopedItems.Count;
+            InUseCount = scopedItems.Count(i => string.Equals(i.Status?.Name, InventoryStatus.InGebruik.Name, StringComparison.OrdinalIgnoreCase));
+            AvailableCount = scopedItems.Count(i => string.Equals(i.Status?.Name, InventoryStatus.Beschikbaar.Name, StringComparison.OrdinalIgnoreCase));
+            MaintenanceCount = scopedItems.Count(i => string.Equals(i.Status?.Name, InventoryStatus.Onderhoud.Name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private bool IsInCurrentStatisticsScope(InventoryItem item)
+        {
+            if (IsHomeScreen) return false;
+            if (!string.IsNullOrWhiteSpace(_activeContainerId))
+                return string.Equals(item.ContainerId, _activeContainerId, StringComparison.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(_activeStackKey))
+                return string.Equals(item.GroupKey, _activeStackKey, StringComparison.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(_locationFilter))
+                return string.Equals(item.Location, _locationFilter, StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(item.ContainerId);
+            return string.IsNullOrWhiteSpace(item.ContainerId);
         }
 
         private void RefreshLocationButtonHighlights()
@@ -374,7 +407,11 @@ namespace MeteriaalManagement
                 if (string.IsNullOrEmpty(txt)) continue;
 
                 bool isSelected;
-                if (string.IsNullOrEmpty(_locationFilter))
+                if (IsLogsScreen)
+                    isSelected = txt.Equals("Logs", StringComparison.OrdinalIgnoreCase);
+                else if (IsHomeScreen)
+                    isSelected = txt.Equals("Home", StringComparison.OrdinalIgnoreCase);
+                else if (string.IsNullOrEmpty(_locationFilter))
                     isSelected = txt.Equals("Alle Locaties", StringComparison.OrdinalIgnoreCase);
                 else
                     isSelected = txt.Equals(_locationFilter, StringComparison.OrdinalIgnoreCase);
@@ -413,6 +450,7 @@ namespace MeteriaalManagement
                     _containerReturnStackTitle = null;
                     InventoryTitle = string.IsNullOrWhiteSpace(_locationFilter) ? "Alle items" : _locationFilter;
                     RaisePropertyChanged(nameof(IsInsideContainer));
+            RaisePropertyChanged(nameof(IsInsideActiveContainer));
                     RefreshLocationButtonHighlights();
                 }
 
@@ -467,6 +505,8 @@ namespace MeteriaalManagement
 
         private void ResetInventoryScope()
         {
+            IsHomeScreen = false;
+            IsLogsScreen = false;
             _locationFilter = null;
             _activeContainerId = null;
             _activeStackKey = null;
@@ -475,7 +515,27 @@ namespace MeteriaalManagement
             InventoryTitle = "Alle items";
             ApplyInventoryGrouping();
             RaisePropertyChanged(nameof(IsInsideContainer));
+            RaisePropertyChanged(nameof(IsInsideActiveContainer));
             RefreshInventoryView();
+            UpdateStatistics();
+            RefreshLocationButtonHighlights();
+        }
+
+        private void ShowHomeScreen()
+        {
+            IsLogsScreen = false;
+            IsHomeScreen = true;
+            _locationFilter = null;
+            _activeContainerId = null;
+            _activeStackKey = null;
+            _containerReturnStackKey = null;
+            _containerReturnStackTitle = null;
+            InventoryTitle = "Start";
+            ApplyInventoryGrouping();
+            RaisePropertyChanged(nameof(IsInsideContainer));
+            RaisePropertyChanged(nameof(IsInsideActiveContainer));
+            RefreshInventoryView();
+            UpdateStatistics();
             RefreshLocationButtonHighlights();
         }
 
@@ -493,6 +553,7 @@ namespace MeteriaalManagement
             InventoryTitle = $"Stack: {first.Name} ({group.ItemCount} stuks)";
             ApplyInventoryGrouping();
             RaisePropertyChanged(nameof(IsInsideContainer));
+            RaisePropertyChanged(nameof(IsInsideActiveContainer));
             RefreshInventoryView();
             RefreshLocationButtonHighlights();
         }
@@ -511,7 +572,7 @@ namespace MeteriaalManagement
             if (sender is not Button btn)
                 return;
 
-            if (btn.Tag is InventoryItem || btn.Name == "AccountButton")
+            if (btn.Tag is InventoryItem || btn.Name == "AccountButton" || btn.Name == "AddItemsToContainerButton")
                 return;
 
             var text = ExtractButtonText(btn)?.Trim() ?? string.Empty;
@@ -522,6 +583,18 @@ namespace MeteriaalManagement
 
             if (txtLower.Contains("terug"))
                 return;
+
+            if (txtLower == "home" || txtLower == "start")
+            {
+                ShowHomeScreen();
+                return;
+            }
+
+            if (txtLower.Contains("logboek") || txtLower.Contains("logs"))
+            {
+                ShowLogViewer();
+                return;
+            }
 
             // Primary actions
             if (txtLower.Contains("nieuw item"))
@@ -593,18 +666,23 @@ namespace MeteriaalManagement
                 return;
             }
 
+            IsLogsScreen = false;
+            IsHomeScreen = false;
             _locationFilter = text;
             _activeContainerId = null;
             _activeStackKey = null;
             InventoryTitle = text;
             ApplyInventoryGrouping();
             RaisePropertyChanged(nameof(IsInsideContainer));
+            RaisePropertyChanged(nameof(IsInsideActiveContainer));
             RefreshInventoryView();
+            UpdateStatistics();
             RefreshLocationButtonHighlights();
         }
 
         private void ShowAddItemWindow()
         {
+            var keepHome = IsHomeScreen;
             // pass known locations so user chooses from dropdown
             var dlg = new AddEditItemWindow(Locations) { Owner = this };
             if (dlg.ShowDialog() == true && dlg.Results.Count > 0)
@@ -614,10 +692,12 @@ namespace MeteriaalManagement
                 {
                     if (string.IsNullOrWhiteSpace(newItem.Id))
                         newItem.Id = newItem.IsContainer ? $"KIST-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}" : (nextNumber++).ToString();
-                    if (!newItem.IsContainer && !string.IsNullOrWhiteSpace(_activeContainerId))
-                        newItem.ContainerId = _activeContainerId;
+                    newItem.ContainerId = null;
                     InventoryItems.Insert(0, newItem);
+                    AppendLog("Toegevoegd", $"Item '{newItem.Name}' (ID: {newItem.Id}) toegevoegd");
                 }
+                IsHomeScreen = keepHome;
+                IsLogsScreen = false;
                 RefreshInventoryView();
                 // Persist immediately
                 SaveInventoryToLocalJson();
@@ -628,6 +708,7 @@ namespace MeteriaalManagement
 
         private void ShowAddContainerWindow()
         {
+            var keepHome = IsHomeScreen;
             var dlg = new AddEditItemWindow(Locations, asContainer: true) { Owner = this };
             if (dlg.ShowDialog() == true && dlg.Results.Count > 0)
             {
@@ -638,7 +719,10 @@ namespace MeteriaalManagement
                     container.IsContainer = true;
                     container.Status = InventoryStatus.Beschikbaar;
                     InventoryItems.Insert(0, container);
+                    AppendLog("Toegevoegd", $"Kist '{container.Name}' (ID: {container.Id}) aangemaakt");
                 }
+                IsHomeScreen = keepHome;
+                IsLogsScreen = false;
                 RefreshInventoryView();
                 SaveInventoryToLocalJson();
                 UpdateStatistics();
@@ -658,14 +742,29 @@ namespace MeteriaalManagement
                 _containerReturnStackTitle = null;
             }
 
+            IsLogsScreen = false;
+            IsHomeScreen = false;
             _activeContainerId = container.Id;
             _activeStackKey = null;
             _locationFilter = null;
+            _searchText = string.Empty;
+            if (FindName("SearchBox") is TextBox searchBox) searchBox.Text = string.Empty;
             InventoryTitle = $"Kist: {container.Name}";
             ApplyInventoryGrouping();
             RaisePropertyChanged(nameof(IsInsideContainer));
+            RaisePropertyChanged(nameof(IsInsideActiveContainer));
             RefreshInventoryView();
             RefreshLocationButtonHighlights();
+        }
+
+
+        private void AddItemsToActiveContainer_Click(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrWhiteSpace(_activeContainerId))
+                return;
+            var container = InventoryItems.FirstOrDefault(i => string.Equals(i.Id, _activeContainerId, StringComparison.OrdinalIgnoreCase));
+            if (container is not null)
+                AddExistingItemsToContainer(container);
         }
 
         private void BackToAllItems_Click(object sender, RoutedEventArgs e)
@@ -679,6 +778,7 @@ namespace MeteriaalManagement
                 _containerReturnStackTitle = null;
                 ApplyInventoryGrouping();
                 RaisePropertyChanged(nameof(IsInsideContainer));
+            RaisePropertyChanged(nameof(IsInsideActiveContainer));
                 RefreshInventoryView();
                 RefreshLocationButtonHighlights();
                 return;
@@ -690,21 +790,38 @@ namespace MeteriaalManagement
         private void DuplicateItem(InventoryItem source)
         {
             var nextNumber = InventoryItems.Select(i => int.TryParse(i.Id, out var value) ? value : 0).DefaultIfEmpty(1000).Max() + 1;
-            var copy = new InventoryItem(source.Name + " kopie", source.Code, InventoryStatus.Beschikbaar, source.Location, source.IsContainer ? $"KIST-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}" : nextNumber.ToString(), 1, source.Description)
+            var copyName = GetNextCopyName(source.Name);
+            var copy = new InventoryItem(copyName, source.Code, InventoryStatus.Beschikbaar, source.Location, source.IsContainer ? $"KIST-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}" : nextNumber.ToString(), 1, source.Description)
             {
                 ContainerId = source.ContainerId,
                 GroupId = null,
                 IsContainer = source.IsContainer
             };
             InventoryItems.Insert(0, copy);
+            AppendLog("Gekopieerd", $"'{source.Name}' (ID: {source.Id}) gekopieerd naar '{copy.Name}' (ID: {copy.Id})");
             RefreshInventoryView();
             SaveInventoryToLocalJson();
             UpdateStatistics();
         }
 
+        private string GetNextCopyName(string originalName)
+        {
+            var baseName = System.Text.RegularExpressions.Regex.Replace(originalName, @"\s\(\d+\)$", string.Empty).Trim();
+            if (!InventoryItems.Any(i => string.Equals(i.Name, baseName, StringComparison.OrdinalIgnoreCase)))
+                return baseName;
+
+            var index = 1;
+            string candidate;
+            do
+            {
+                candidate = $"{baseName} ({index++})";
+            } while (InventoryItems.Any(i => string.Equals(i.Name, candidate, StringComparison.OrdinalIgnoreCase)));
+            return candidate;
+        }
+
         private void DuplicateItem_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is Button { Tag: InventoryItem item })
+            if (sender is Button { Tag: InventoryItem item } && Confirm($"'{item.Name}' kopiëren?", "Bevestig kopiëren"))
                 DuplicateItem(item);
         }
 
@@ -770,6 +887,16 @@ namespace MeteriaalManagement
                 var edit = new MenuItem { Header = "Kist bewerken" };
                 edit.Click += (_, _) => OpenItemDetails(item);
                 menu.Items.Add(edit);
+                var addItems = new MenuItem { Header = "Items toevoegen aan deze kist" };
+                addItems.Click += (_, _) => AddExistingItemsToContainer(item);
+                menu.Items.Add(addItems);
+                menu.Items.Add(new Separator());
+            }
+            if (!isContainer && !string.IsNullOrWhiteSpace(item.ContainerId))
+            {
+                var removeFromContainer = new MenuItem { Header = "Uit kist halen" };
+                removeFromContainer.Click += (_, _) => RemoveItemFromContainer(item);
+                menu.Items.Add(removeFromContainer);
                 menu.Items.Add(new Separator());
             }
             var pak = new MenuItem { Header = isContainer ? "Kist toevoegen aan paklijst" : "Toevoegen aan paklijst" };
@@ -783,11 +910,32 @@ namespace MeteriaalManagement
             e.Handled = true;
         }
 
+        private void RemoveItemFromContainer(InventoryItem item)
+        {
+            if (string.IsNullOrWhiteSpace(item.ContainerId))
+                return;
+
+            var container = InventoryItems.FirstOrDefault(i => string.Equals(i.Id, item.ContainerId, StringComparison.OrdinalIgnoreCase));
+            var containerName = container?.Name ?? "onbekende kist";
+            if (!Confirm($"'{item.Name}' uit kist '{containerName}' halen? Het item wordt niet verwijderd en blijft op dezelfde locatie staan.", "Bevestig uit kist halen"))
+                return;
+
+            var oldContainerId = item.ContainerId;
+            item.ContainerId = null;
+            if (container is not null && string.IsNullOrWhiteSpace(item.Location))
+                item.Location = container.Location;
+
+            AppendLog("Uit kist gehaald", $"{DescribeItem(item)} uit kist '{containerName}' (ID: {oldContainerId}) gehaald");
+            RefreshInventoryView();
+            SaveInventoryToLocalJson();
+            UpdateStatistics();
+        }
+
         private bool CanSelectItem(InventoryItem item)
         {
-            if (item.Status != InventoryStatus.Beschikbaar)
+            if (item.Status?.IsUsableForLists != true)
             {
-                MessageBox.Show("Alleen beschikbare items kunnen worden toegevoegd.", "Niet beschikbaar", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("Deze status is niet bruikbaar voor paklijsten of bruikleen. Pas dit aan bij Statussen beheren.", "Niet bruikbaar", MessageBoxButton.OK, MessageBoxImage.Information);
                 return false;
             }
             return true;
@@ -837,9 +985,9 @@ namespace MeteriaalManagement
         {
             if (sender is Button { Tag: InventoryItem item })
             {
-                if (item.Status != InventoryStatus.Beschikbaar)
+                if (item.Status?.IsUsableForLists != true)
                 {
-                    MessageBox.Show("Alleen beschikbare items kunnen aan de paklijst worden toegevoegd.", "Paklijst", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show("Deze status is niet bruikbaar voor paklijsten.", "Paklijst", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
 
@@ -874,12 +1022,14 @@ namespace MeteriaalManagement
 
         private void OpenItemDetails(InventoryItem item)
         {
+            var before = DescribeItem(item);
             var dlg = new ItemDetailsWindow(item, Locations, Statuses) { Owner = this };
             dlg.ShowDialog();
 
             if (dlg.IsDeleted)
             {
                 InventoryItems.Remove(item);
+                AppendLog("Verwijderd", $"{before}");
             }
             else
             {
@@ -890,7 +1040,13 @@ namespace MeteriaalManagement
             }
 
             if (dlg.IsDuplicated)
+            {
                 DuplicateItem(item);
+            }
+            else if (dlg.DialogResult == true && before != DescribeItem(item))
+            {
+                AppendLog("Aangepast", $"{before} => {DescribeItem(item)}");
+            }
 
             RefreshInventoryView();
             SaveInventoryToLocalJson();
@@ -1041,6 +1197,9 @@ namespace MeteriaalManagement
             if (obj is not InventoryItem item)
                 return true;
 
+            if (IsHomeScreen || IsLogsScreen)
+                return false;
+
             if (!string.IsNullOrEmpty(_activeStackKey))
             {
                 if (!string.Equals(item.GroupKey, _activeStackKey, StringComparison.OrdinalIgnoreCase))
@@ -1056,10 +1215,10 @@ namespace MeteriaalManagement
                 return false;
             }
 
-            if (!string.IsNullOrEmpty(_locationFilter) && !string.Equals(item.Location, _locationFilter, StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrEmpty(_locationFilter) && string.IsNullOrEmpty(_activeContainerId) && !string.Equals(item.Location, _locationFilter, StringComparison.OrdinalIgnoreCase))
                 return false;
 
-            if (_showOnlyContainers && !item.IsContainer)
+            if (_showOnlyContainers && string.IsNullOrEmpty(_activeContainerId) && !item.IsContainer)
                 return false;
 
             if (!string.IsNullOrEmpty(_searchText))
@@ -1085,15 +1244,22 @@ namespace MeteriaalManagement
 
         private void ManageStatuses_Click(object sender, RoutedEventArgs e)
         {
+            var before = string.Join(", ", Statuses.Select(s => $"{s.Name}:{s.ColorHex}:{s.IsUsableForLists}"));
             var window = new StatusManagerWindow(Statuses) { Owner = this };
             window.ShowDialog();
+            var after = string.Join(", ", Statuses.Select(s => $"{s.Name}:{s.ColorHex}:{s.IsUsableForLists}"));
+            if (before != after) AppendLog("Statussen aangepast", after);
             RefreshInventoryView();
+            SaveInventoryToLocalJson();
         }
 
         private void ManageLocations_Click(object sender, RoutedEventArgs e)
         {
+            var before = string.Join(", ", Locations);
             var window = new LocationManagerWindow(Locations) { Owner = this };
             window.ShowDialog();
+            var after = string.Join(", ", Locations);
+            if (before != after) AppendLog("Locaties aangepast", after);
 
             if (_locationFilter is not null && !Locations.Contains(_locationFilter))
                 _locationFilter = null;
@@ -1106,6 +1272,7 @@ namespace MeteriaalManagement
         {
             var dlg = new PaklijstWindow(InventoryItems, asBruikleen) { Owner = this };
             dlg.ShowDialog();
+            if (dlg.Completed) AppendLog(asBruikleen ? "Bruikleen voltooid" : "Paklijst voltooid", dlg.CompletedSummary);
             RefreshInventoryView();
 
             // Persist any status changes made in paklijst window
@@ -1286,9 +1453,16 @@ namespace MeteriaalManagement
                     IsContainer = i.IsContainer
                 }).ToList();
 
+                var data = new InventoryDataFile
+                {
+                    Items = dto,
+                    Statuses = Statuses.Select(s => new InventoryStatusTransferDto { Id = s.Id, Name = s.Name, ColorHex = s.ColorHex, IsUsableForLists = s.IsUsableForLists }).ToList(),
+                    Logs = _changeLogs.ToList()
+                };
                 var opts = new JsonSerializerOptions { WriteIndented = true };
-                var txt = JsonSerializer.Serialize(dto, opts);
+                var txt = JsonSerializer.Serialize(data, opts);
                 File.WriteAllText(_localJsonFile, txt, Encoding.UTF8);
+                SaveLogsToLocalJson();
             }
             catch
             {
@@ -1339,7 +1513,27 @@ namespace MeteriaalManagement
                 if (!File.Exists(_localJsonFile)) return;
 
                 var txt = File.ReadAllText(_localJsonFile, Encoding.UTF8);
-                var dto = JsonSerializer.Deserialize<List<InventoryItemDto>>(txt);
+                List<InventoryItemDto>? dto;
+                if (txt.TrimStart().StartsWith("[", StringComparison.Ordinal))
+                {
+                    dto = JsonSerializer.Deserialize<List<InventoryItemDto>>(txt);
+                }
+                else
+                {
+                    var data = JsonSerializer.Deserialize<InventoryDataFile>(txt);
+                    dto = data?.Items;
+                    if (data?.Statuses.Count > 0)
+                    {
+                        Statuses.Clear();
+                        foreach (var status in data.Statuses)
+                            Statuses.Add(new InventoryStatus(status.Id, status.Name ?? "Onbekend", status.ColorHex ?? "Gray", status.IsUsableForLists));
+                    }
+                    if (data?.Logs.Count > 0)
+                    {
+                        _changeLogs.Clear();
+                        foreach (var log in data.Logs) _changeLogs.Add(log);
+                    }
+                }
                 if (dto is null) return;
 
                 InventoryItems.Clear();
@@ -1417,6 +1611,13 @@ namespace MeteriaalManagement
             public bool IsContainer { get; set; }
         }
 
+        private sealed class InventoryDataFile
+        {
+            public List<InventoryItemDto> Items { get; set; } = new();
+            public List<InventoryStatusTransferDto> Statuses { get; set; } = new();
+            public List<ChangeLogEntry> Logs { get; set; } = new();
+        }
+
         private sealed class InventoryTransferDto
         {
             public List<InventoryItemDto> Items { get; set; } = new();
@@ -1429,9 +1630,134 @@ namespace MeteriaalManagement
             public int Id { get; set; }
             public string? Name { get; set; }
             public string? ColorHex { get; set; }
+            public bool IsUsableForLists { get; set; } = true;
         }
 
         #endregion
+
+
+        private void AddExistingItemsToContainer(InventoryItem container)
+        {
+            var dlg = new ContainerItemPickerWindow(InventoryItems, container) { Owner = this };
+            if (dlg.ShowDialog() != true || dlg.SelectedItems.Count == 0) return;
+            if (!Confirm($"{dlg.SelectedItems.Count} item(s) toevoegen aan kist '{container.Name}'?", "Bevestig toevoegen")) return;
+            var addedCount = 0;
+            foreach (var selected in dlg.SelectedItems)
+            {
+                var item = InventoryItems.FirstOrDefault(i => string.Equals(i.Id, selected.Id, StringComparison.OrdinalIgnoreCase));
+                if (item is null)
+                    continue;
+                item.ContainerId = container.Id;
+                item.Location = container.Location;
+                addedCount++;
+            }
+            _activeContainerId = container.Id;
+            _activeStackKey = null;
+            _locationFilter = null;
+            _searchText = string.Empty;
+            if (FindName("SearchBox") is TextBox searchBox) searchBox.Text = string.Empty;
+            IsHomeScreen = false;
+            IsLogsScreen = false;
+            InventoryTitle = $"Kist: {container.Name}";
+            RaisePropertyChanged(nameof(IsInsideContainer));
+            RaisePropertyChanged(nameof(IsInsideActiveContainer));
+            AppendLog("Kist gevuld", $"{addedCount} item(s) toegevoegd aan kist '{container.Name}' (ID: {container.Id})");
+            RefreshInventoryView();
+            SaveInventoryToLocalJson();
+            UpdateStatistics();
+        }
+
+        private bool Confirm(string message, string title = "Bevestig actie") =>
+            MessageBox.Show(message, title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+
+        private static string DescribeItem(InventoryItem item) =>
+            $"'{item.Name}' (ID: {item.Id}, code: {item.Code}, status: {item.StatusText}, locatie: {item.Location})";
+
+        private void AppendLog(string action, string details)
+        {
+            if (_isLoadingAccountData) return;
+            _changeLogs.Insert(0, new ChangeLogEntry
+            {
+                Timestamp = DateTime.Now,
+                User = CurrentAccountName,
+                Action = action,
+                Details = details
+            });
+
+            // Sla logs direct op in beide plekken: los logbestand én hoofd-JSON.
+            // Eerder werd alleen het losse logbestand direct bijgewerkt, waardoor het hoofdbestand
+            // pas later logs kreeg als er nog een aparte inventory-save gebeurde.
+            SaveLogsToLocalJson();
+            SaveInventoryToLocalJson();
+            if (IsLogsScreen)
+            {
+                RefreshLogUsers();
+                RefreshVisibleLogs();
+            }
+        }
+
+        private void SaveLogsToLocalJson()
+        {
+            try
+            {
+                EnsureLocalFolder();
+                File.WriteAllText(_logsJsonFile, JsonSerializer.Serialize(_changeLogs.ToList(), new JsonSerializerOptions { WriteIndented = true }), Encoding.UTF8);
+            }
+            catch { }
+        }
+
+        private void LoadLogsFromLocalJson()
+        {
+            try
+            {
+                if (!File.Exists(_logsJsonFile)) return;
+                var logs = JsonSerializer.Deserialize<List<ChangeLogEntry>>(File.ReadAllText(_logsJsonFile, Encoding.UTF8));
+                if (logs is null) return;
+                _changeLogs.Clear();
+                foreach (var log in logs.OrderByDescending(l => l.Timestamp)) _changeLogs.Add(log);
+                RefreshLogUsers();
+                RefreshVisibleLogs();
+            }
+            catch { }
+        }
+
+        private void ShowLogViewer()
+        {
+            IsHomeScreen = false;
+            IsLogsScreen = true;
+            _locationFilter = null;
+            _activeContainerId = null;
+            _activeStackKey = null;
+            InventoryTitle = "Logs";
+            RefreshLogUsers();
+            RefreshVisibleLogs();
+            RaisePropertyChanged(nameof(IsInsideContainer));
+            RaisePropertyChanged(nameof(IsInsideActiveContainer));
+            RefreshLocationButtonHighlights();
+        }
+
+        private void RefreshLogUsers()
+        {
+            var current = SelectedLogUser;
+            LogUsers.Clear();
+            LogUsers.Add("Alle gebruikers");
+            foreach (var user in AccountService.LoadAccounts().Select(a => a.Username)
+                         .Concat(_changeLogs.Select(l => l.User))
+                         .Where(u => !string.IsNullOrWhiteSpace(u))
+                         .Distinct(StringComparer.OrdinalIgnoreCase)
+                         .OrderBy(u => u))
+                LogUsers.Add(user);
+            SelectedLogUser = LogUsers.Contains(current) ? current : "Alle gebruikers";
+        }
+
+        private void RefreshVisibleLogs()
+        {
+            VisibleLogs.Clear();
+            foreach (var log in _changeLogs
+                         .Where(l => SelectedLogUser == "Alle gebruikers" || string.Equals(l.User, SelectedLogUser, StringComparison.OrdinalIgnoreCase))
+                         .OrderByDescending(l => l.Timestamp))
+                VisibleLogs.Add(log);
+        }
 
         #region Visual tree helpers
 
@@ -1481,6 +1807,15 @@ namespace MeteriaalManagement
         }
     }
 
+    public sealed class ChangeLogEntry
+    {
+        public DateTime Timestamp { get; set; }
+        public string User { get; set; } = string.Empty;
+        public string Action { get; set; } = string.Empty;
+        public string Details { get; set; } = string.Empty;
+        public string TimestampText => Timestamp.ToString("dd-MM-yyyy HH:mm:ss");
+    }
+
     public sealed class InventoryItem : INotifyPropertyChanged
     {
         private string _name;
@@ -1510,7 +1845,7 @@ namespace MeteriaalManagement
         public string GroupKey => IsContainer
             ? $"CONTAINER|{Location}|{Name}|{Code}"
             : !string.IsNullOrWhiteSpace(GroupId)
-                ? $"GROUP|{ContainerId ?? string.Empty}|{Location}|{GroupId}"
+                ? $"GROUP|{ContainerId ?? string.Empty}|{Location}|{Name}|{Code}|{GroupId}"
                 : $"ITEM|{ContainerId ?? string.Empty}|{Location}|{Name}|{Code}";
 
         public string Location { get => _location; set { if (_location != value) { _location = value; RaisePropertyChanged(nameof(Location)); RaisePropertyChanged(nameof(GroupKey)); } } }

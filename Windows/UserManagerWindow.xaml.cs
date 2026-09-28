@@ -33,7 +33,9 @@ namespace MeteriaalManagement
                 return;
             }
 
-            var account = AccountService.CreateAccount(username, password, AdminBox.IsChecked == true);
+            if (MessageBox.Show($"Gebruiker '{username}' toevoegen?", "Bevestig toevoegen", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
+            var account = AccountService.CreateAccount(username, password, false);
             _accounts.Add(account);
             AccountService.SaveAccounts(_accounts);
             UsersGrid.SelectedItem = account;
@@ -70,8 +72,10 @@ namespace MeteriaalManagement
                 return;
             }
 
+            if (MessageBox.Show($"Wijzigingen voor '{account.Username}' opslaan?", "Bevestig aanpassen", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
             account.Username = username;
-            account.IsAdmin = isHeadAdmin || AdminBox.IsChecked == true;
+            account.IsAdmin = isHeadAdmin;
             if (!string.IsNullOrWhiteSpace(PasswordBox.Password))
                 AccountService.SetPassword(account, PasswordBox.Password);
 
@@ -108,7 +112,6 @@ namespace MeteriaalManagement
 
             UsernameBox.Text = account.Username;
             PasswordBox.Clear();
-            AdminBox.IsChecked = account.IsAdmin;
             StatusTextBlock.Text = account.Username.Equals(AccountService.AdminUsername, System.StringComparison.OrdinalIgnoreCase)
                 ? "Hoofdaccount geselecteerd: naam, adminrecht en verwijderen zijn beschermd. Je kunt wel het wachtwoord wijzigen."
                 : $"'{account.Username}' geselecteerd om aan te passen.";
@@ -125,7 +128,7 @@ namespace MeteriaalManagement
         {
             UsernameBox.Clear();
             PasswordBox.Clear();
-            AdminBox.IsChecked = false;
+            
         }
 
         private void ClearPasswordOnly()

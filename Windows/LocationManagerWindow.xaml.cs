@@ -27,7 +27,11 @@ namespace MeteriaalManagement
                 return;
 
             if (!_locations.Contains(name))
+            {
+                if (MessageBox.Show($"Locatie '{name}' toevoegen?", "Bevestig toevoegen", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                    return;
                 _locations.Add(name);
+            }
 
             LocationList.SelectedItem = name;
             LocationNameBox.Clear();
@@ -45,6 +49,8 @@ namespace MeteriaalManagement
             var index = _locations.IndexOf(selected);
             if (index >= 0)
             {
+                if (MessageBox.Show($"Locatie '{selected}' aanpassen naar '{name}'?", "Bevestig aanpassen", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                    return;
                 _locations[index] = name;
                 LocationList.SelectedItem = name;
             }
@@ -54,6 +60,8 @@ namespace MeteriaalManagement
         {
             if (LocationList.SelectedItem is string selected)
             {
+                if (MessageBox.Show($"Locatie '{selected}' verwijderen?", "Bevestig verwijderen", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                    return;
                 _locations.Remove(selected);
                 LocationNameBox.Clear();
             }

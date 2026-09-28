@@ -57,7 +57,7 @@
 
         <StackPanel Margin="0,0,0,16">
             <TextBlock Text="Statussen beheren" FontSize="24" FontWeight="SemiBold"/>
-            <TextBlock Text="Pas statussen en kleuren aan. Kleur mag een bekende naam of hexwaarde zijn, bijvoorbeeld Orange of #E47725."
+            <TextBlock Text="Pas statussen, kleuren en bruikbaarheid aan. Kleur mag een bekende naam of hexwaarde zijn, bijvoorbeeld Orange of #E47725."
                        Foreground="{DynamicResource SecondaryTextBrush}"
                        TextWrapping="Wrap"
                        Margin="0,6,0,0"/>
@@ -78,6 +78,7 @@
                     <DataGridTextColumn Header="ID" Binding="{Binding Id}" IsReadOnly="True" Width="70"/>
                     <DataGridTextColumn Header="Naam" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
                     <DataGridTextColumn Header="Kleur (naam of hex)" Binding="{Binding ColorHex, UpdateSourceTrigger=PropertyChanged}" Width="200"/>
+                    <DataGridCheckBoxColumn Header="Bruikbaar" Binding="{Binding IsUsableForLists, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="105"/>
                 </DataGrid.Columns>
             </DataGrid>
         </Border>

@@ -320,6 +320,7 @@
                                               Grid.Column="1"
                                               HorizontalAlignment="Center"
                                               VerticalAlignment="Center"
+                                              IsHitTestVisible="False"
                                               Data="M 0 0 L 5 5 L 10 0 Z"
                                               Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
                                     </Grid>
@@ -401,6 +402,14 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+
+        <Style x:Key="HomeTileButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+            <Setter Property="Width" Value="245"/>
+            <Setter Property="Height" Value="120"/>
+            <Setter Property="Margin" Value="14"/>
+            <Setter Property="FontSize" Value="22"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
 
         <!-- ===== INVENTORY CARD ===== -->
@@ -549,6 +558,17 @@
 
                     <Button Style="{StaticResource NavItemStyle}" Background="{DynamicResource PrimaryBrush}" Click="GenericButton_Click">
                         <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Home" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource NavItemStyle}" Click="GenericButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Logs" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Separator Margin="0,8"/>
+                    <Button Style="{StaticResource NavItemStyle}" Click="GenericButton_Click">
+                        <StackPanel Orientation="Horizontal">
                             <TextBlock Text="Alle Locaties" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
@@ -584,6 +604,14 @@
 
             <!-- Header -->
             <Grid Grid.Row="0" Margin="0,0,0,16">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Visibility" Value="Visible"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsMainChromeHidden}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
                 <StackPanel VerticalAlignment="Center"/>
                 <WrapPanel HorizontalAlignment="Right" VerticalAlignment="Center" ItemHeight="52">
 
@@ -629,6 +657,14 @@
 
             <!-- Statistics -->
             <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrushCustom}" BorderThickness="1" CornerRadius="12" Padding="22">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Visible"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsMainChromeHidden}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <UniformGrid Columns="4">
                     <Grid>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -671,11 +707,25 @@
 
             <!-- Toolbar -->
             <Grid Grid.Row="2" VerticalAlignment="Center">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Visibility" Value="Visible"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsMainChromeHidden}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="← Terug" Width="92" Height="34" Margin="0,0,12,0" Click="BackToAllItems_Click" Visibility="{Binding IsInsideContainer, Converter={StaticResource BoolToVis}}"/>
                     <TextBlock Text="{Binding InventoryTitle}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </StackPanel>
                 <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="AddItemsToContainerButton" Width="150" Height="42" Margin="0,0,12,0" Style="{StaticResource PrimaryButtonStyle}" Click="AddItemsToActiveContainer_Click" Visibility="{Binding IsInsideActiveContainer, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="＋" FontSize="18" Margin="0,0,6,0"/>
+                            <TextBlock Text="Items" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
                     <TextBox x:Name="SearchBox" Margin="0,0,20,0" HorizontalAlignment="Center" VerticalAlignment="Center" Width="310" Height="42" Style="{StaticResource SearchBoxStyle}" Text=""/>
                     <ToggleButton x:Name="ShowOnlyContainersToggle"
                                   Width="140"
@@ -688,7 +738,7 @@
                                   Width="116"
                                   Margin="0,0,20,0"
                                   Content="Stacks"
-                                  IsChecked="True"
+                                  IsChecked="False"
                                   Style="{StaticResource ToolbarToggleStyle}"
                                   Checked="StacksEnabledToggle_Changed"
                                   Unchecked="StacksEnabledToggle_Changed"/>
@@ -702,6 +752,16 @@
 
             <!-- Cards -->
             <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer.Style>
+                    <Style TargetType="ScrollViewer">
+                        <Setter Property="Visibility" Value="Visible"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsMainChromeHidden}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ScrollViewer.Style>
                 <ItemsControl ItemsSource="{Binding InventoryItems}" ItemTemplate="{StaticResource InventoryCardTemplate}">
                     <ItemsControl.GroupStyle>
                         <GroupStyle ContainerStyle="{StaticResource InventoryGroupStyle}">
@@ -719,6 +779,92 @@
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
             </ScrollViewer>
+
+            <Grid Grid.Row="0" Grid.RowSpan="4">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsHomeScreen}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Border MaxWidth="1120" Padding="34" CornerRadius="24" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrushCustom}" BorderThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <StackPanel HorizontalAlignment="Center" Margin="0,0,0,24">
+                            <TextBlock Text="MateriaalManagement" FontSize="32" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                            <TextBlock Text="Kies een actie om te beginnen" FontSize="15" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                        </StackPanel>
+                        <UniformGrid Grid.Row="1" Columns="4" Rows="2" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Button Style="{StaticResource HomeTileButtonStyle}" Click="GenericButton_Click"><TextBlock Text="Nieuw item"/></Button>
+                            <Button Style="{StaticResource HomeTileButtonStyle}" Click="GenericButton_Click"><TextBlock Text="Nieuwe kist"/></Button>
+                            <Button Style="{StaticResource HomeTileButtonStyle}" Click="GenericButton_Click"><TextBlock Text="Paklijst"/></Button>
+                            <Button Style="{StaticResource HomeTileButtonStyle}" Click="GenericButton_Click"><TextBlock Text="Bruikleen"/></Button>
+                            <Button Style="{StaticResource HomeTileButtonStyle}" Click="ManageStatuses_Click"><TextBlock Text="Statussen beheren" FontSize="20"/></Button>
+                            <Button Style="{StaticResource HomeTileButtonStyle}" Click="ManageLocations_Click"><TextBlock Text="Locaties beheren" FontSize="20"/></Button>
+                            <Button Style="{StaticResource HomeTileButtonStyle}" Click="GenericButton_Click"><TextBlock Text="Volledig Inventaris" FontSize="19"/></Button>
+                            <Button Style="{StaticResource HomeTileButtonStyle}" Click="GenericButton_Click"><TextBlock Text="Logs"/></Button>
+                        </UniformGrid>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <Grid Grid.Row="0" Grid.RowSpan="4">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsLogsScreen}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Border Padding="28" CornerRadius="20" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrushCustom}" BorderThickness="1">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <StackPanel Margin="0,0,0,16">
+                            <TextBlock Text="Wijzigingslogboek" FontSize="28" FontWeight="SemiBold"/>
+                            <TextBlock Text="Bekijk alle acties of filter op gebruiker." Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,5,0,0"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,14">
+                            <TextBlock Text="Gebruiker:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,10,0"/>
+                            <ComboBox Width="240" Height="42" Style="{StaticResource ToolbarComboBoxStyle}" ItemsSource="{Binding LogUsers}" SelectedItem="{Binding SelectedLogUser, Mode=TwoWay}"/>
+                        </StackPanel>
+                        <DataGrid Grid.Row="2" ItemsSource="{Binding VisibleLogs}" AutoGenerateColumns="False" IsReadOnly="True" Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource BorderBrushCustom}" RowBackground="{DynamicResource SurfaceBrush}" AlternatingRowBackground="#2D2D2D" HorizontalGridLinesBrush="#3E3E3E" VerticalGridLinesBrush="#3E3E3E">
+                            <DataGrid.Resources>
+                                <Style TargetType="DataGridColumnHeader">
+                                    <Setter Property="Background" Value="{DynamicResource SidebarBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                    <Setter Property="Padding" Value="10,8"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushCustom}"/>
+                                    <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                                </Style>
+                                <Style TargetType="DataGridCell">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Setter Property="BorderThickness" Value="0"/>
+                                    <Setter Property="Padding" Value="8,4"/>
+                                </Style>
+                            </DataGrid.Resources>
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Datum/tijd" Binding="{Binding TimestampText}" Width="165"/>
+                                <DataGridTextColumn Header="Gebruiker" Binding="{Binding User}" Width="135"/>
+                                <DataGridTextColumn Header="Actie" Binding="{Binding Action}" Width="165"/>
+                                <DataGridTextColumn Header="Details" Binding="{Binding Details}" Width="*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </Border>
+            </Grid> 
         </Grid>
     </Grid>
 </Window>

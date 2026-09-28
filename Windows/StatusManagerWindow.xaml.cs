@@ -17,8 +17,10 @@ namespace MeteriaalManagement
 
         private void Add_Click(object sender, RoutedEventArgs e)
         {
+            if (MessageBox.Show("Nieuwe status toevoegen?", "Bevestig toevoegen", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
             var id = _statuses.Any() ? _statuses.Max(s => s.Id) + 1 : 1;
-            var status = new InventoryStatus(id, "Nieuwe status", "Gray");
+            var status = new InventoryStatus(id, "Nieuwe status", "Gray", true);
             _statuses.Add(status);
             StatusGrid.SelectedItem = status;
             StatusGrid.ScrollIntoView(status);
@@ -27,7 +29,8 @@ namespace MeteriaalManagement
 
         private void Delete_Click(object sender, RoutedEventArgs e)
         {
-            if (StatusGrid.SelectedItem is InventoryStatus status)
+            if (StatusGrid.SelectedItem is InventoryStatus status &&
+                MessageBox.Show($"Status '{status.Name}' verwijderen?", "Bevestig verwijderen", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
                 _statuses.Remove(status);
         }
 

@@ -56,6 +56,10 @@ namespace MeteriaalManagement
         public static void SaveAccounts(ObservableCollection<UserAccount> accounts)
         {
             Directory.CreateDirectory(LocalFolder);
+            foreach (var account in accounts)
+                account.IsAdmin = account.Username.Equals(AdminUsername, StringComparison.OrdinalIgnoreCase);
+            if (!accounts.Any(a => a.Username.Equals(AdminUsername, StringComparison.OrdinalIgnoreCase)))
+                accounts.Insert(0, CreateAccount(AdminUsername, DefaultAdminPassword, true));
             File.WriteAllText(AccountsFile, JsonSerializer.Serialize(accounts, JsonOptions), Encoding.UTF8);
         }
 
@@ -95,7 +99,7 @@ namespace MeteriaalManagement
         public static UserAccount CreateAccount(string username, string password, bool isAdmin) => new()
         {
             Username = username.Trim(),
-            IsAdmin = isAdmin,
+            IsAdmin = username.Trim().Equals(AdminUsername, StringComparison.OrdinalIgnoreCase),
             PasswordHash = HashPassword(password)
         };
 
@@ -113,8 +117,9 @@ namespace MeteriaalManagement
             return account.PasswordHash == HashPassword(password) ? account : null;
         }
 
-        public static string GetInventoryFile(string username) => Path.Combine(LocalFolder, $"inventory_{Sanitize(username)}.json");
-        public static string GetLocationsFile(string username) => Path.Combine(LocalFolder, $"locations_{Sanitize(username)}.json");
+        public static string GetInventoryFile(string username) => Path.Combine(LocalFolder, "Volledige_spullendatalijst.json");
+        public static string GetLocationsFile(string username) => Path.Combine(LocalFolder, "locaties.json");
+        public static string GetLogsFile(string username) => Path.Combine(LocalFolder, "wijzigingslogboek.json");
 
         private static string Sanitize(string value)
         {

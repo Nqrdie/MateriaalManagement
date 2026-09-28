@@ -41,9 +41,9 @@ namespace MeteriaalManagement
 
         private void AddToPaklijst_Click(object sender, RoutedEventArgs e)
         {
-            if (Item.Status != InventoryStatus.Beschikbaar)
+            if (Item.Status?.IsUsableForLists != true)
             {
-                MessageBox.Show("Alleen beschikbare items kunnen aan de paklijst worden toegevoegd.", "Paklijst", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("Deze status is niet bruikbaar voor paklijsten.", "Paklijst", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -53,6 +53,9 @@ namespace MeteriaalManagement
 
         private void Save_Click(object sender, RoutedEventArgs e)
         {
+            if (MessageBox.Show($"Wijzigingen aan '{Item.Name}' opslaan?", "Bevestig aanpassen", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
+
             // Commit edited values back to the real item
             Item.Name = _editingItem.Name;
             Item.Code = _editingItem.Code;
@@ -78,6 +81,8 @@ namespace MeteriaalManagement
 
         private void Duplicate_Click(object sender, RoutedEventArgs e)
         {
+            if (MessageBox.Show($"'{Item.Name}' kopiëren?", "Bevestig kopiëren", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
             IsDuplicated = true;
             DialogResult = true;
             Close();

@@ -104,7 +104,7 @@
                               SelectionChanged="UsersGrid_SelectionChanged">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Gebruiker" Binding="{Binding Username}" Width="*" IsReadOnly="True"/>
-                            <DataGridCheckBoxColumn Header="Admin" Binding="{Binding IsAdmin, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="90"/>
+                            <DataGridCheckBoxColumn Header="Admin" Binding="{Binding IsAdmin}" Width="90" IsReadOnly="True"/>
                             <DataGridTextColumn Header="Rol" Binding="{Binding RoleText}" Width="100" IsReadOnly="True"/>
                         </DataGrid.Columns>
                     </DataGrid>
@@ -141,7 +141,7 @@
                         <PasswordBox x:Name="PasswordBox" Height="38" VerticalContentAlignment="Center"/>
                     </StackPanel>
 
-                    <CheckBox Grid.Row="4" x:Name="AdminBox" Content="Adminrechten" VerticalAlignment="Center" Margin="0,2,0,16"/>
+                    <TextBlock Grid.Row="4" Text="Alleen het hoofdaccount 'admin' heeft adminrechten." Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,2,0,16"/>
 
                     <WrapPanel Grid.Row="5">
                         <Button Content="Toevoegen" Style="{StaticResource PrimaryButtonStyle}" MinWidth="118" Margin="0,0,8,8" Click="Add_Click"/>
