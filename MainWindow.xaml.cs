@@ -209,9 +209,8 @@ namespace MeteriaalManagement
 
             try
             {
-                File.WriteAllText(dialog.FileName,
-                    JsonSerializer.Serialize(transfer, new JsonSerializerOptions { WriteIndented = true }),
-                    Encoding.UTF8);
+                ObfuscatedJsonStore.WriteJson(dialog.FileName,
+                    JsonSerializer.Serialize(transfer, new JsonSerializerOptions { WriteIndented = true }));
                 // Export voltooid.
             }
             catch (Exception ex)
@@ -237,7 +236,7 @@ namespace MeteriaalManagement
             try
             {
                 var transfer = JsonSerializer.Deserialize<InventoryTransferDto>(
-                    File.ReadAllText(dialog.FileName, Encoding.UTF8));
+                    ObfuscatedJsonStore.ReadJson(dialog.FileName));
                 if (transfer is null)
                     throw new InvalidDataException("Het inventarisbestand bevat geen gegevens.");
 
@@ -1465,7 +1464,7 @@ namespace MeteriaalManagement
                 };
                 var opts = new JsonSerializerOptions { WriteIndented = true };
                 var txt = JsonSerializer.Serialize(data, opts);
-                File.WriteAllText(_localJsonFile, txt, Encoding.UTF8);
+                ObfuscatedJsonStore.WriteJson(_localJsonFile, txt);
                 SaveLogsToLocalJson();
             }
             catch
@@ -1479,9 +1478,8 @@ namespace MeteriaalManagement
             try
             {
                 EnsureLocalFolder();
-                File.WriteAllText(_locationsJsonFile,
-                    JsonSerializer.Serialize(Locations.ToList(), new JsonSerializerOptions { WriteIndented = true }),
-                    Encoding.UTF8);
+                ObfuscatedJsonStore.WriteJson(_locationsJsonFile,
+                    JsonSerializer.Serialize(Locations.ToList(), new JsonSerializerOptions { WriteIndented = true }));
             }
             catch
             {
@@ -1496,7 +1494,7 @@ namespace MeteriaalManagement
                     return;
 
                 var locations = JsonSerializer.Deserialize<List<string>>(
-                    File.ReadAllText(_locationsJsonFile, Encoding.UTF8));
+                    ObfuscatedJsonStore.ReadJson(_locationsJsonFile));
 
                 if (locations is null)
                     return;
@@ -1516,7 +1514,7 @@ namespace MeteriaalManagement
             {
                 if (!File.Exists(_localJsonFile)) return;
 
-                var txt = File.ReadAllText(_localJsonFile, Encoding.UTF8);
+                var txt = ObfuscatedJsonStore.ReadJson(_localJsonFile);
                 List<InventoryItemDto>? dto;
                 if (txt.TrimStart().StartsWith("[", StringComparison.Ordinal))
                 {
@@ -1592,7 +1590,7 @@ namespace MeteriaalManagement
 
                 var opts = new JsonSerializerOptions { WriteIndented = true };
                 var txt = JsonSerializer.Serialize(dto, opts);
-                File.WriteAllText(sfd.FileName, txt, Encoding.UTF8);
+                ObfuscatedJsonStore.WriteJson(sfd.FileName, txt);
                 // Export voltooid.
             }
             catch (System.Exception ex)
@@ -1705,7 +1703,7 @@ namespace MeteriaalManagement
             try
             {
                 EnsureLocalFolder();
-                File.WriteAllText(_logsJsonFile, JsonSerializer.Serialize(_changeLogs.ToList(), new JsonSerializerOptions { WriteIndented = true }), Encoding.UTF8);
+                ObfuscatedJsonStore.WriteJson(_logsJsonFile, JsonSerializer.Serialize(_changeLogs.ToList(), new JsonSerializerOptions { WriteIndented = true }));
             }
             catch { }
         }
@@ -1715,7 +1713,7 @@ namespace MeteriaalManagement
             try
             {
                 if (!File.Exists(_logsJsonFile)) return;
-                var logs = JsonSerializer.Deserialize<List<ChangeLogEntry>>(File.ReadAllText(_logsJsonFile, Encoding.UTF8));
+                var logs = JsonSerializer.Deserialize<List<ChangeLogEntry>>(ObfuscatedJsonStore.ReadJson(_logsJsonFile));
                 if (logs is null) return;
                 _changeLogs.Clear();
                 foreach (var log in logs.OrderByDescending(l => l.Timestamp)) _changeLogs.Add(log);

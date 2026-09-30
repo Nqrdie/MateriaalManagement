@@ -44,7 +44,7 @@ namespace MeteriaalManagement
             EnsureDefaultAdmin();
             try
             {
-                var accounts = JsonSerializer.Deserialize<ObservableCollection<UserAccount>>(File.ReadAllText(AccountsFile, Encoding.UTF8));
+                var accounts = JsonSerializer.Deserialize<ObservableCollection<UserAccount>>(ObfuscatedJsonStore.ReadJson(AccountsFile));
                 return accounts ?? new ObservableCollection<UserAccount>();
             }
             catch
@@ -60,7 +60,7 @@ namespace MeteriaalManagement
                 account.IsAdmin = account.Username.Equals(AdminUsername, StringComparison.OrdinalIgnoreCase);
             if (!accounts.Any(a => a.Username.Equals(AdminUsername, StringComparison.OrdinalIgnoreCase)))
                 accounts.Insert(0, CreateAccount(AdminUsername, DefaultAdminPassword, true));
-            File.WriteAllText(AccountsFile, JsonSerializer.Serialize(accounts, JsonOptions), Encoding.UTF8);
+            ObfuscatedJsonStore.WriteJson(AccountsFile, JsonSerializer.Serialize(accounts, JsonOptions));
         }
 
         public static void EnsureDefaultAdmin()
@@ -71,7 +71,7 @@ namespace MeteriaalManagement
             {
                 try
                 {
-                    accounts = JsonSerializer.Deserialize<ObservableCollection<UserAccount>>(File.ReadAllText(AccountsFile, Encoding.UTF8)) ?? new ObservableCollection<UserAccount>();
+                    accounts = JsonSerializer.Deserialize<ObservableCollection<UserAccount>>(ObfuscatedJsonStore.ReadJson(AccountsFile)) ?? new ObservableCollection<UserAccount>();
                 }
                 catch
                 {
