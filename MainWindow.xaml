@@ -847,7 +847,7 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
                         <StackPanel Margin="0,0,0,16">
-                            <TextBlock Text="Wijzigingslogboek" FontSize="28" FontWeight="SemiBold"/>
+                            <TextBlock Text="Logs" FontSize="28" FontWeight="SemiBold"/>
                             <TextBlock Text="Bekijk alle acties of filter op gebruiker." Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,5,0,0"/>
                         </StackPanel>
                         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,14">
