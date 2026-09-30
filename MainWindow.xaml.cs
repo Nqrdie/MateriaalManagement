@@ -399,9 +399,13 @@ namespace MeteriaalManagement
 
         private void RefreshLocationButtonHighlights()
         {
-            // Highlight the button that matches current _locationFilter; if null, highlight "Alle Locaties" button.
+            // Highlight only sidebar navigation buttons. Header/action buttons keep their own primary background.
+            var navStyle = TryFindResource("NavItemStyle") as Style;
             foreach (var btn in FindVisualChildren<Button>(this))
             {
+                if (navStyle is not null && !ReferenceEquals(btn.Style, navStyle))
+                    continue;
+
                 var txt = ExtractButtonText(btn)?.Trim() ?? string.Empty;
                 var primaryBrush = TryFindResource("PrimaryBrush") as Brush;
                 if (string.IsNullOrEmpty(txt)) continue;
