@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
@@ -189,7 +190,7 @@ namespace MeteriaalManagement
 
             try
             {
-                var exportItems = _paklijstItems.ToList();
+                var exportItems = BuildExportItems(_paklijstItems);
                 var details = new ListExportDetails(_asBruikleen ? "Bruikleen" : "Paklijst", string.Empty, _asBruikleen ? DateTime.Today : null, _asBruikleen ? DateTime.Today : null);
                 WriteExcelWorkbook(sfd.FileName, exportItems, details, _asBruikleen);
                 var pdfFileName = Path.ChangeExtension(sfd.FileName, ".pdf");
@@ -212,6 +213,49 @@ namespace MeteriaalManagement
             return s;
         }
 
+
+        private static List<InventoryItem> BuildExportItems(IEnumerable<InventoryItem> items)
+        {
+            var result = new List<InventoryItem>();
+            var groupedStackKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var item in items)
+            {
+                if (!item.IsContainer && !string.IsNullOrWhiteSpace(item.GroupId))
+                {
+                    var groupKey = $"{item.GroupId}|{item.ContainerId ?? string.Empty}";
+                    if (groupedStackKeys.Add(groupKey))
+                    {
+                        var stackItems = items
+                            .Where(candidate => !candidate.IsContainer
+                                                && string.Equals(candidate.GroupId, item.GroupId, StringComparison.OrdinalIgnoreCase)
+                                                && string.Equals(candidate.ContainerId ?? string.Empty, item.ContainerId ?? string.Empty, StringComparison.OrdinalIgnoreCase))
+                            .ToList();
+                        result.Add(CreateExportItem(stackItems));
+                    }
+                    continue;
+                }
+
+                result.Add(CreateExportItem(new[] { item }));
+            }
+
+            return result;
+        }
+
+        private static InventoryItem CreateExportItem(IReadOnlyCollection<InventoryItem> items)
+        {
+            var first = items.First();
+            var quantity = items.Sum(item => Math.Max(1, item.Quantity));
+            var exportItem = new InventoryItem(first.Name, first.Code, first.Status, first.Location, first.Id, quantity, first.Description)
+            {
+                ContainerId = first.ContainerId,
+                GroupId = first.GroupId,
+                IsContainer = first.IsContainer,
+                InPaklijst = first.InPaklijst,
+                InBruikleen = first.InBruikleen
+            };
+            return exportItem;
+        }
 
         private static void WriteExcelWorkbook(string fileName, IEnumerable<InventoryItem> items, ListExportDetails details, bool asBruikleen)
         {
@@ -319,49 +363,183 @@ namespace MeteriaalManagement
 
         private void ProcessReturnedRow(string[] parts)
         {
-            if (parts.Length < 1)
+            if (parts.Length < 1 || string.IsNullOrWhiteSpace(parts[0]))
                 return;
 
-            var item = _allItems.FirstOrDefault(i => i.Id == parts[0]);
-            if (item is null)
-                return;
-
-            var expectedQuantity = item.Quantity;
-            var returnedQuantity = expectedQuantity;
+            var returnedId = parts[0].Trim();
+            var item = _allItems.FirstOrDefault(i => string.Equals(i.Id, returnedId, StringComparison.OrdinalIgnoreCase));
+            var returnedQuantity = 1;
             if (parts.Length >= 4 && int.TryParse(parts[3], out var parsedQuantity))
                 returnedQuantity = Math.Max(0, parsedQuantity);
 
+            if (item is null)
+            {
+                ProcessUnexpectedReturnedItem(parts, returnedQuantity);
+                return;
+            }
+
+            if (!string.IsNullOrWhiteSpace(item.GroupId))
+            {
+                var stackItems = _allItems
+                    .Where(candidate => !candidate.IsContainer
+                                        && string.Equals(candidate.GroupId, item.GroupId, StringComparison.OrdinalIgnoreCase)
+                                        && string.Equals(candidate.ContainerId ?? string.Empty, item.ContainerId ?? string.Empty, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                if (stackItems.Count > 1)
+                {
+                    ProcessReturnedStackRow(stackItems, returnedQuantity, parts);
+                    return;
+                }
+            }
+
+            var expectedQuantity = item.Quantity;
             var missingQuantity = Math.Max(0, expectedQuantity - returnedQuantity);
+            var extraQuantity = Math.Max(0, returnedQuantity - expectedQuantity);
+            var returnedKnownQuantity = Math.Min(expectedQuantity, returnedQuantity);
 
             if (parts.Length >= 5 && !string.IsNullOrWhiteSpace(parts[4]))
                 item.Location = parts[4];
 
             if (missingQuantity > 0)
-            {
-                var missingId = GetMissingItemId(parts[0]);
-                var missingItem = _allItems.FirstOrDefault(i => i.Id == missingId);
-                if (missingItem is null)
-                {
-                    _allItems.Add(new InventoryItem(item.Name, item.Code, InventoryStatus.Vermist,
-                        item.Location, missingId, missingQuantity,
-                        $"{missingQuantity} stuk(s) ontbreken bij retour."));
-                }
-                else
-                {
-                    missingItem.Quantity = missingQuantity;
-                    missingItem.Status = InventoryStatus.Vermist;
-                }
-            }
+                ProcessMissingReturnedItem(item, missingQuantity);
+
+            if (extraQuantity > 0)
+                ProcessExtraReturnedItem(item, extraQuantity, parts);
 
             SetSelected(item, false);
-            if (returnedQuantity == 0)
+            if (returnedKnownQuantity == 0)
             {
                 _allItems.Remove(item);
                 return;
             }
 
-            item.Quantity = returnedQuantity;
+            item.Quantity = returnedKnownQuantity;
             item.Status = InventoryStatus.Beschikbaar;
+        }
+
+        private void ProcessReturnedStackRow(List<InventoryItem> stackItems, int returnedQuantity, string[] parts)
+        {
+            if (stackItems.Count == 0)
+                return;
+
+            var sourceItem = stackItems[0];
+            var expectedQuantity = stackItems.Sum(item => Math.Max(1, item.Quantity));
+            var missingQuantity = Math.Max(0, expectedQuantity - returnedQuantity);
+            var extraQuantity = Math.Max(0, returnedQuantity - expectedQuantity);
+            var returnedKnownQuantity = Math.Min(expectedQuantity, returnedQuantity);
+
+            if (parts.Length >= 5 && !string.IsNullOrWhiteSpace(parts[4]))
+            {
+                foreach (var stackItem in stackItems)
+                    stackItem.Location = parts[4];
+            }
+
+            if (missingQuantity > 0)
+                ProcessMissingReturnedItem(sourceItem, missingQuantity);
+
+            if (extraQuantity > 0)
+                ProcessExtraReturnedItem(sourceItem, extraQuantity, parts);
+
+            var remainingReturned = returnedKnownQuantity;
+            foreach (var stackItem in stackItems)
+            {
+                SetSelected(stackItem, false);
+                var quantity = Math.Max(1, stackItem.Quantity);
+                if (remainingReturned >= quantity)
+                {
+                    stackItem.Status = InventoryStatus.Beschikbaar;
+                    remainingReturned -= quantity;
+                    continue;
+                }
+
+                if (remainingReturned > 0)
+                {
+                    stackItem.Quantity = remainingReturned;
+                    stackItem.Status = InventoryStatus.Beschikbaar;
+                    remainingReturned = 0;
+                    continue;
+                }
+
+                _allItems.Remove(stackItem);
+            }
+        }
+
+        private void ProcessMissingReturnedItem(InventoryItem sourceItem, int missingQuantity)
+        {
+            var missingId = GetMissingItemId(sourceItem.Id);
+            var missingItem = _allItems.FirstOrDefault(i => string.Equals(i.Id, missingId, StringComparison.OrdinalIgnoreCase))
+                ?? new InventoryItem(sourceItem.Name, sourceItem.Code, InventoryStatus.Vermist,
+                    sourceItem.Location, missingId, missingQuantity,
+                    $"{missingQuantity} stuk(s) ontbreken bij retour.");
+
+            missingItem.Quantity = missingQuantity;
+            missingItem.Status = InventoryStatus.Vermist;
+            if (string.IsNullOrWhiteSpace(missingItem.Description))
+                missingItem.Description = $"{missingQuantity} stuk(s) ontbreken bij retour.";
+
+            if (ShowReturnItemResolution(missingItem, isMissing: true, InventoryStatus.Vermist))
+            {
+                if (!_allItems.Contains(missingItem))
+                    _allItems.Add(missingItem);
+            }
+        }
+
+        private void ProcessExtraReturnedItem(InventoryItem sourceItem, int extraQuantity, string[] parts)
+        {
+            var extraId = GetExtraItemId(sourceItem.Id);
+            var extraDescription = parts.Length >= 6 && !string.IsNullOrWhiteSpace(parts[5])
+                ? parts[5]
+                : $"{extraQuantity} stuk(s) teveel ingeleverd bij retour.";
+            var extraItem = new InventoryItem(sourceItem.Name, sourceItem.Code, InventoryStatus.Beschikbaar,
+                parts.Length >= 5 && !string.IsNullOrWhiteSpace(parts[4]) ? parts[4] : sourceItem.Location,
+                extraId, extraQuantity, extraDescription);
+
+            if (ShowReturnItemResolution(extraItem, isMissing: false, InventoryStatus.Beschikbaar))
+                _allItems.Add(extraItem);
+        }
+
+        private void ProcessUnexpectedReturnedItem(string[] parts, int returnedQuantity)
+        {
+            var id = parts[0].Trim();
+            var name = parts.Length >= 2 && !string.IsNullOrWhiteSpace(parts[1]) ? parts[1].Trim() : "Onbekend item";
+            var code = parts.Length >= 3 ? parts[2].Trim() : string.Empty;
+            var location = parts.Length >= 5 && !string.IsNullOrWhiteSpace(parts[4]) ? parts[4].Trim() : "Onbekend";
+            var description = parts.Length >= 6 && !string.IsNullOrWhiteSpace(parts[5])
+                ? parts[5].Trim()
+                : "Onverwacht item aangetroffen bij retour.";
+            var extraItem = new InventoryItem(name, code, InventoryStatus.Beschikbaar, location, id, Math.Max(1, returnedQuantity), description);
+
+            if (ShowReturnItemResolution(extraItem, isMissing: false, InventoryStatus.Beschikbaar))
+                _allItems.Add(extraItem);
+        }
+
+        private bool ShowReturnItemResolution(InventoryItem item, bool isMissing, InventoryStatus defaultStatus)
+        {
+            var window = new ReturnItemResolutionWindow(item, isMissing, defaultStatus, GetAvailableStatuses()) { Owner = this };
+            if (window.ShowDialog() != true || !window.ShouldSave)
+                return false;
+
+            item.Status = window.SelectedStatus;
+            item.Description = window.Description;
+            return true;
+        }
+
+        private System.Collections.Generic.IEnumerable<InventoryStatus> GetAvailableStatuses()
+        {
+            return _allItems.Select(i => i.Status)
+                .Concat(new[]
+                {
+                    InventoryStatus.Beschikbaar,
+                    InventoryStatus.InOpslag,
+                    InventoryStatus.InGebruik,
+                    InventoryStatus.Bruikleen,
+                    InventoryStatus.Onderhoud,
+                    InventoryStatus.Kapot,
+                    InventoryStatus.Vermist
+                })
+                .Where(status => status is not null)
+                .GroupBy(status => status.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First());
         }
 
         private string GetMissingItemId(string originalId)
@@ -371,9 +549,20 @@ namespace MeteriaalManagement
             if (existingId is not null)
                 return existingId;
 
+            return GetUniqueDerivedItemId(baseId);
+        }
+
+        private string GetExtraItemId(string originalId)
+        {
+            var baseId = $"{originalId}-TEVEEL";
+            return GetUniqueDerivedItemId(baseId);
+        }
+
+        private string GetUniqueDerivedItemId(string baseId)
+        {
             var index = 1;
             var id = $"{baseId}-{index}";
-            while (_allItems.Any(i => i.Id == id))
+            while (_allItems.Any(i => string.Equals(i.Id, id, StringComparison.OrdinalIgnoreCase)))
                 id = $"{baseId}-{++index}";
 
             return id;
@@ -425,7 +614,7 @@ namespace MeteriaalManagement
             if (detailsWindow.ShowDialog() != true)
                 return;
 
-            var exportItems = _paklijstItems.ToList();
+            var exportItems = BuildExportItems(_paklijstItems);
             if (_asBruikleen)
             {
                 var pdfDialog = new SaveFileDialog
@@ -454,13 +643,23 @@ namespace MeteriaalManagement
                 {
                     Filter = "Excel-bestand (*.xlsx)|*.xlsx|Alle bestanden (*.*)|*.*",
                     FileName = "paklijst.xlsx",
-                    Title = "Paklijst downloaden"
+                    Title = "Paklijst Excel-bestand downloaden"
                 };
                 if (excelDialog.ShowDialog() != true)
                     return;
+
+                var pdfDialog = new SaveFileDialog
+                {
+                    Filter = "PDF-bestand (*.pdf)|*.pdf|Alle bestanden (*.*)|*.*",
+                    FileName = Path.ChangeExtension(Path.GetFileName(excelDialog.FileName), ".pdf"),
+                    InitialDirectory = Path.GetDirectoryName(excelDialog.FileName),
+                    Title = "Paklijst PDF downloaden"
+                };
+                if (pdfDialog.ShowDialog() != true)
+                    return;
+
                 WriteExcelWorkbook(excelDialog.FileName, exportItems, detailsWindow.Details, false);
-                var pdfFileName = Path.ChangeExtension(excelDialog.FileName, ".pdf");
-                PdfExporter.ExportList(pdfFileName, "Paklijst", exportItems, detailsWindow.Details);
+                PdfExporter.ExportList(pdfDialog.FileName, "Paklijst", exportItems, detailsWindow.Details);
             }
 
             var targetStatus = _asBruikleen ? InventoryStatus.Bruikleen : InventoryStatus.InGebruik;
