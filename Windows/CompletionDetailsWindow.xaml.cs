@@ -94,7 +94,20 @@ namespace MeteriaalManagement
                         calendarButton.MouseLeave += CalendarButton_MouseLeave;
                         break;
                     case Button button:
-                        StyleCalendarNavigationButton(button);
+                        if (IsCalendarNavigationButton(button))
+                        {
+                            StyleCalendarNavigationButton(button);
+                        }
+                        else
+                        {
+                            button.Background = surface;
+                            button.Foreground = text;
+                            button.BorderBrush = Brushes.Transparent;
+                            button.MouseEnter -= CalendarButton_MouseEnter;
+                            button.MouseLeave -= CalendarButton_MouseLeave;
+                            button.MouseEnter += CalendarButton_MouseEnter;
+                            button.MouseLeave += CalendarButton_MouseLeave;
+                        }
                         break;
                     case TextBlock tb:
                         tb.Foreground = text;
@@ -108,7 +121,7 @@ namespace MeteriaalManagement
             });
             WalkVisualTree(root, element =>
             {
-                if (element is Button button)
+                if (element is Button button && IsCalendarNavigationButton(button))
                     StyleCalendarNavigationButton(button);
             });
         }
@@ -117,12 +130,15 @@ namespace MeteriaalManagement
         {
             if (sender is Control control)
             {
-                control.Background = FindBrush("PrimaryHoverBrush", Brushes.DarkBlue);
-                control.Foreground = Brushes.White;
-                control.BorderBrush = FindBrush("BorderHoverBrush", Brushes.DarkOrange);
+                if (control is Button button && IsCalendarNavigationButton(button))
+                {
+                    StyleCalendarNavigationButton(button, FindBrush("TextBrush", Brushes.White));
+                    return;
+                }
 
-                if (control is Button button)
-                    StyleCalendarNavigationButton(button, FindBrush("PrimaryHoverBrush", Brushes.DarkBlue));
+                control.Background = FindBrush("SurfaceHoverBrush", new SolidColorBrush(Color.FromRgb(0x20, 0x25, 0x1F)));
+                control.Foreground = FindBrush("TextBrush", Brushes.White);
+                control.BorderBrush = FindBrush("BorderHoverBrush", Brushes.DarkOrange);
             }
         }
 
@@ -137,21 +153,32 @@ namespace MeteriaalManagement
 
             if (sender is Control control)
             {
+                if (control is Button button && IsCalendarNavigationButton(button))
+                {
+                    StyleCalendarNavigationButton(button);
+                    return;
+                }
+
                 control.Background = FindBrush("SurfaceBrush", new SolidColorBrush(Color.FromRgb(0x32, 0x32, 0x32)));
                 control.Foreground = FindBrush("TextBrush", Brushes.White);
                 control.BorderBrush = Brushes.Transparent;
-
-                if (control is Button button)
-                    StyleCalendarNavigationButton(button);
             }
         }
 
-        private void StyleCalendarNavigationButton(Button button, Brush? background = null)
+        private bool IsCalendarNavigationButton(Button button)
         {
-            var normalBackground = background ?? FindBrush("PrimaryBrush", Brushes.DarkBlue);
+            var name = button.Name ?? string.Empty;
+            return name.Contains("Previous", StringComparison.OrdinalIgnoreCase) ||
+                   name.Contains("Next", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void StyleCalendarNavigationButton(Button button, Brush? arrowBrush = null)
+        {
+            var surface = FindBrush("SurfaceBrush", new SolidColorBrush(Color.FromRgb(0x32, 0x32, 0x32)));
+            var arrow = arrowBrush ?? FindBrush("TextBrush", Brushes.White);
             button.ApplyTemplate();
-            button.Background = normalBackground;
-            button.Foreground = Brushes.White;
+            button.Background = surface;
+            button.Foreground = arrow;
             button.BorderBrush = Brushes.Transparent;
             button.MouseEnter -= CalendarButton_MouseEnter;
             button.MouseLeave -= CalendarButton_MouseLeave;
@@ -163,18 +190,18 @@ namespace MeteriaalManagement
                 switch (element)
                 {
                     case Border border:
-                        border.Background = normalBackground;
+                        border.Background = surface;
                         border.BorderBrush = Brushes.Transparent;
                         break;
                     case Panel panel:
-                        panel.Background = normalBackground;
+                        panel.Background = surface;
                         break;
                     case Shape shape:
-                        shape.Fill = Brushes.White;
-                        shape.Stroke = Brushes.White;
+                        shape.Fill = arrow;
+                        shape.Stroke = arrow;
                         break;
                     case TextBlock textBlock:
-                        textBlock.Foreground = Brushes.White;
+                        textBlock.Foreground = arrow;
                         break;
                 }
             });
