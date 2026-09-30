@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Retour item controleren"
         Width="620" Height="690"
-        MinWidth="600" MinHeight="660"
+        MinWidth="620" MinHeight="690"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResize"
         Background="{DynamicResource WindowBackgroundBrush}"
