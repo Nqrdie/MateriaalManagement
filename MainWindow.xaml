@@ -40,7 +40,7 @@
 
         <DataTemplate x:Key="StackHeaderCardTemplate">
             <Border Width="230"
-                    Height="176"
+                    Height="200"
                     Margin="0,0,12,12"
                     Padding="14"
                     CornerRadius="12"
@@ -74,11 +74,11 @@
 
                 <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="68"/>
+                        <RowDefinition Height="90"/>
                         <RowDefinition Height="1"/>
                         <RowDefinition Height="42"/>
                         <RowDefinition Height="1"/>
-                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="40"/>
                     </Grid.RowDefinitions>
 
                     <Grid Grid.Row="0">
@@ -431,7 +431,7 @@
         <!-- ===== INVENTORY CARD ===== -->
         <DataTemplate x:Key="InventoryCardTemplate">
             <Border Width="230"
-                    Height="176"
+                    Height="200"
                     Margin="0,0,12,12"
                     Padding="14"
                     CornerRadius="12"
@@ -467,11 +467,11 @@
 
                 <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="68"/>
+                        <RowDefinition Height="90"/>
                         <RowDefinition Height="1"/>
                         <RowDefinition Height="42"/>
                         <RowDefinition Height="1"/>
-                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="40"/>
                     </Grid.RowDefinitions>
 
                     <Grid Grid.Row="0">
@@ -561,7 +561,7 @@
                     <Image Source="pack://application:,,,/Assets/sgc_logo.jpg" Height="112"/>
                 </StackPanel>
 
-                <StackPanel Grid.Row="0" VerticalAlignment="Top" HorizontalAlignment="Right">
+                <StackPanel Grid.Row="0" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,0,35,0">
                     <Image Source="pack://application:,,,/Assets/Defensie_banner.png" Height="112" Width="46" Stretch="Fill" />
                 </StackPanel>
 
@@ -612,14 +612,14 @@
         <!-- MAIN -->
         <Grid Grid.Column="1" Margin="18,18,18,16">
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="auto"/>
                 <RowDefinition Height="92"/>
                 <RowDefinition Height="48"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
             <!-- Header -->
-            <Grid Grid.Row="0" Margin="0,0,0,12">
+            <Grid Grid.Row="0" Margin="0,0,0,20">
                 <Grid.Style>
                     <Style TargetType="Grid">
                         <Setter Property="Visibility" Value="Visible"/>
@@ -672,7 +672,7 @@
             </Grid>
 
             <!-- Statistics -->
-            <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrushCustom}" BorderThickness="1" CornerRadius="12" Padding="18">
+            <Border Grid.Row="1" Margin="0,0,0,12" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrushCustom}" BorderThickness="1" CornerRadius="12" Padding="18">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Visibility" Value="Visible"/>
@@ -744,7 +744,7 @@
                     </Button>
                     <TextBox x:Name="SearchBox" Margin="0,0,10,0" HorizontalAlignment="Center" VerticalAlignment="Center" Width="250" Height="40" Style="{StaticResource SearchBoxStyle}" Text=""/>
                     <ToggleButton x:Name="ShowOnlyContainersToggle"
-                                  Width="128"
+                                  Width="135"
                                   Margin="0,0,10,0"
                                   Content="Alleen kisten"
                                   Style="{StaticResource ToolbarToggleStyle}"
