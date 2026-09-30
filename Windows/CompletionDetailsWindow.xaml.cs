@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using System.Windows.Shapes;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
@@ -93,13 +94,7 @@ namespace MeteriaalManagement
                         calendarButton.MouseLeave += CalendarButton_MouseLeave;
                         break;
                     case Button button:
-                        button.Background = primary;
-                        button.Foreground = text;
-                        button.BorderBrush = Brushes.Transparent;
-                        button.MouseEnter -= CalendarButton_MouseEnter;
-                        button.MouseLeave -= CalendarButton_MouseLeave;
-                        button.MouseEnter += CalendarButton_MouseEnter;
-                        button.MouseLeave += CalendarButton_MouseLeave;
+                        StyleCalendarNavigationButton(button);
                         break;
                     case TextBlock tb:
                         tb.Foreground = text;
@@ -111,15 +106,23 @@ namespace MeteriaalManagement
                         break;
                 }
             });
+            WalkVisualTree(root, element =>
+            {
+                if (element is Button button)
+                    StyleCalendarNavigationButton(button);
+            });
         }
 
         private void CalendarButton_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
         {
             if (sender is Control control)
             {
-                control.Background = FindBrush("SurfaceHoverBrush", new SolidColorBrush(Color.FromRgb(0x20, 0x25, 0x1F)));
-                control.Foreground = FindBrush("TextBrush", Brushes.White);
+                control.Background = FindBrush("PrimaryHoverBrush", Brushes.DarkBlue);
+                control.Foreground = Brushes.White;
                 control.BorderBrush = FindBrush("BorderHoverBrush", Brushes.DarkOrange);
+
+                if (control is Button button)
+                    StyleCalendarNavigationButton(button, FindBrush("PrimaryHoverBrush", Brushes.DarkBlue));
             }
         }
 
@@ -137,7 +140,44 @@ namespace MeteriaalManagement
                 control.Background = FindBrush("SurfaceBrush", new SolidColorBrush(Color.FromRgb(0x32, 0x32, 0x32)));
                 control.Foreground = FindBrush("TextBrush", Brushes.White);
                 control.BorderBrush = Brushes.Transparent;
+
+                if (control is Button button)
+                    StyleCalendarNavigationButton(button);
             }
+        }
+
+        private void StyleCalendarNavigationButton(Button button, Brush? background = null)
+        {
+            var normalBackground = background ?? FindBrush("PrimaryBrush", Brushes.DarkBlue);
+            button.ApplyTemplate();
+            button.Background = normalBackground;
+            button.Foreground = Brushes.White;
+            button.BorderBrush = Brushes.Transparent;
+            button.MouseEnter -= CalendarButton_MouseEnter;
+            button.MouseLeave -= CalendarButton_MouseLeave;
+            button.MouseEnter += CalendarButton_MouseEnter;
+            button.MouseLeave += CalendarButton_MouseLeave;
+
+            WalkVisualTree(button, element =>
+            {
+                switch (element)
+                {
+                    case Border border:
+                        border.Background = normalBackground;
+                        border.BorderBrush = Brushes.Transparent;
+                        break;
+                    case Panel panel:
+                        panel.Background = normalBackground;
+                        break;
+                    case Shape shape:
+                        shape.Fill = Brushes.White;
+                        shape.Stroke = Brushes.White;
+                        break;
+                    case TextBlock textBlock:
+                        textBlock.Foreground = Brushes.White;
+                        break;
+                }
+            });
         }
 
         private Brush FindBrush(string key, Brush fallback) => TryFindResource(key) as Brush ?? fallback;
