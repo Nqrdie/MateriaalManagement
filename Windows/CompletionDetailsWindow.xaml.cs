@@ -93,7 +93,7 @@ namespace MeteriaalManagement
                         calendarButton.MouseLeave += CalendarButton_MouseLeave;
                         break;
                     case Button button:
-                        button.Background = surface;
+                        button.Background = primary;
                         button.Foreground = text;
                         button.BorderBrush = Brushes.Transparent;
                         button.MouseEnter -= CalendarButton_MouseEnter;
@@ -105,7 +105,7 @@ namespace MeteriaalManagement
                         tb.Foreground = text;
                         break;
                     case Control control:
-                        control.Background = surface;
+                        control.Background = primary;
                         control.Foreground = text;
                         control.BorderBrush = border;
                         break;

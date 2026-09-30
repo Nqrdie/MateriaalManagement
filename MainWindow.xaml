@@ -7,7 +7,7 @@
         mc:Ignorable="d"
         Title="MateriaalManagement"
         Width="1280" Height="820"
-        MinWidth="1180" MinHeight="760"
+        MinWidth="1280" MinHeight="820"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBackgroundBrush}"
         Foreground="{DynamicResource TextBrush}">
@@ -629,7 +629,7 @@
                     </Style>
                 </Grid.Style>
                 <StackPanel VerticalAlignment="Center"/>
-                <WrapPanel HorizontalAlignment="Left" VerticalAlignment="Center" ItemHeight="42">
+                <WrapPanel HorizontalAlignment="Left" VerticalAlignment="Center">
 
                     <Button Width="142" Margin="4,4" Style="{StaticResource PrimaryButtonStyle}" Click="ManageStatuses_Click">
                         <TextBlock Text="Statussen beheren" VerticalAlignment="Center"/>
@@ -672,7 +672,7 @@
             </Grid>
 
             <!-- Statistics -->
-            <Border Grid.Row="1" Margin="0,0,0,12" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrushCustom}" BorderThickness="1" CornerRadius="12" Padding="18">
+            <Border Grid.Row="1" Margin="0,0,0,8" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrushCustom}" BorderThickness="1" CornerRadius="12" Padding="18">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Visibility" Value="Visible"/>
@@ -722,7 +722,7 @@
             </Border>
 
             <!-- Toolbar -->
-            <Grid Grid.Row="2" VerticalAlignment="Center">
+            <Grid Grid.Row="2" VerticalAlignment="Center" Margin="0,0,0,5">
                 <Grid.Style>
                     <Style TargetType="Grid">
                         <Setter Property="Visibility" Value="Visible"/>
