@@ -96,6 +96,7 @@ namespace MeteriaalManagement
         public string CurrentAccountName => _currentAccount?.Username ?? "Niet ingelogd";
         public string CurrentAccountRole => _currentAccount?.RoleText ?? string.Empty;
         public bool CurrentAccountIsAdmin => _currentAccount?.IsAdmin == true;
+        public bool CurrentAccountIsMainAdmin => CurrentAccountIsAdmin && _currentAccount?.Username.Equals(AccountService.AdminUsername, StringComparison.OrdinalIgnoreCase) == true;
 
         public MainWindow()
         {
@@ -126,6 +127,7 @@ namespace MeteriaalManagement
             RaisePropertyChanged(nameof(CurrentAccountName));
             RaisePropertyChanged(nameof(CurrentAccountRole));
             RaisePropertyChanged(nameof(CurrentAccountIsAdmin));
+            RaisePropertyChanged(nameof(CurrentAccountIsMainAdmin));
             return true;
         }
 
@@ -273,6 +275,36 @@ namespace MeteriaalManagement
             {
                 MessageBox.Show($"Fout bij importeren: {ex.Message}", "Fout", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        }
+
+        public void ClearFullInventory(Window owner)
+        {
+            if (!CurrentAccountIsAdmin || !_currentAccount!.Username.Equals(AccountService.AdminUsername, StringComparison.OrdinalIgnoreCase))
+            {
+                MessageBox.Show("Alleen het hoofdaccount admin mag de inventaris verwijderen.", "Niet toegestaan", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var itemCount = InventoryItems.Count;
+            if (itemCount == 0)
+            {
+                MessageBox.Show("De inventaris is al leeg.", "Geen items", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var confirmation = new ClearInventoryConfirmationWindow(itemCount) { Owner = owner };
+            if (confirmation.ShowDialog() != true)
+                return;
+
+            var authenticatedAccount = AccountService.Authenticate(AccountService.AdminUsername, confirmation.EnteredPassword);
+            if (authenticatedAccount?.IsAdmin != true)
+            {
+                MessageBox.Show("Het adminwachtwoord is onjuist. Er zijn geen items verwijderd.", "Onjuist wachtwoord", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+
+            InventoryItems.Clear();
+            AppendLog("Inventaris gewist", $"Alle {itemCount} items uit de inventaris verwijderd.");
         }
 
         private void MainWindow_Loaded(object? sender, RoutedEventArgs e)
@@ -633,7 +665,7 @@ namespace MeteriaalManagement
 
             if (txtLower.Contains("bruikleen indienen"))
             {
-                ImportReturnedPaklijst();
+                ImportReturnedPaklijst(isBruikleen: true);
                 return;
             }
 
@@ -801,10 +833,59 @@ namespace MeteriaalManagement
                 IsContainer = source.IsContainer
             };
             InventoryItems.Insert(0, copy);
-            AppendLog("Gekopieerd", $"'{source.Name}' (ID: {source.Id}) gekopieerd naar '{copy.Name}' (ID: {copy.Id})");
+            var copiedContents = source.IsContainer
+                ? DuplicateContainerContents(source, copy, ref nextNumber, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), new HashSet<InventoryItem> { source })
+                : 0;
+            AppendLog("Gekopieerd", $"'{source.Name}' (ID: {source.Id}) gekopieerd naar '{copy.Name}' (ID: {copy.Id}) met {copiedContents} item(s) in de kist");
             RefreshInventoryView();
             SaveInventoryToLocalJson();
             UpdateStatistics();
+        }
+
+        private int DuplicateContainerContents(
+            InventoryItem sourceContainer,
+            InventoryItem copiedContainer,
+            ref int nextNumber,
+            Dictionary<string, string> groupIdMap,
+            HashSet<InventoryItem> visitedItems)
+        {
+            var copiedCount = 0;
+            var children = InventoryItems
+                .Where(child => string.Equals(child.ContainerId, sourceContainer.Id, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            foreach (var child in children)
+            {
+                if (!visitedItems.Add(child))
+                    continue;
+
+                string? groupId = null;
+                if (!string.IsNullOrWhiteSpace(child.GroupId))
+                {
+                    if (!groupIdMap.TryGetValue(child.GroupId, out groupId))
+                    {
+                        groupId = "G-" + Guid.NewGuid().ToString("N");
+                        groupIdMap[child.GroupId] = groupId;
+                    }
+                }
+
+                var childId = child.IsContainer
+                    ? $"KIST-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}"
+                    : (nextNumber++).ToString();
+                var childCopy = new InventoryItem(child.Name, child.Code, child.Status, copiedContainer.Location, childId, 1, child.Description)
+                {
+                    ContainerId = copiedContainer.Id,
+                    GroupId = groupId,
+                    IsContainer = child.IsContainer
+                };
+                InventoryItems.Add(childCopy);
+                copiedCount++;
+
+                if (child.IsContainer)
+                    copiedCount += DuplicateContainerContents(child, childCopy, ref nextNumber, groupIdMap, visitedItems);
+            }
+
+            return copiedCount;
         }
 
         private string GetNextCopyName(string originalName)
@@ -1026,6 +1107,8 @@ namespace MeteriaalManagement
         private void OpenItemDetails(InventoryItem item)
         {
             var before = DescribeItem(item);
+            var originalLocation = item.Location;
+            var wasContainer = item.IsContainer;
             var dlg = new ItemDetailsWindow(item, Locations, Statuses) { Owner = this };
             dlg.ShowDialog();
 
@@ -1040,6 +1123,9 @@ namespace MeteriaalManagement
                     ExpandContainerQuantity(item);
                 else
                     ExpandItemQuantity(item);
+
+                if (wasContainer && !string.Equals(originalLocation, item.Location, StringComparison.OrdinalIgnoreCase))
+                    UpdateContainerContentsLocation(item);
             }
 
             if (dlg.IsDuplicated)
@@ -1054,6 +1140,31 @@ namespace MeteriaalManagement
             RefreshInventoryView();
             SaveInventoryToLocalJson();
             UpdateStatistics();
+        }
+
+        private void UpdateContainerContentsLocation(InventoryItem container)
+        {
+            var visited = new HashSet<InventoryItem> { container };
+            var containers = new Stack<InventoryItem>();
+            containers.Push(container);
+
+            while (containers.Count > 0)
+            {
+                var parent = containers.Pop();
+                var children = InventoryItems
+                    .Where(child => string.Equals(child.ContainerId, parent.Id, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                foreach (var child in children)
+                {
+                    if (!visited.Add(child))
+                        continue;
+
+                    child.Location = container.Location;
+                    if (child.IsContainer)
+                        containers.Push(child);
+                }
+            }
         }
 
         private void ExpandItemQuantity(InventoryItem item)
@@ -1283,7 +1394,7 @@ namespace MeteriaalManagement
             UpdateStatistics();
         }
 
-        private void ImportReturnedPaklijst()
+        private void ImportReturnedPaklijst(bool isBruikleen = false)
         {
             var ofd = new OpenFileDialog
             {
@@ -1296,12 +1407,13 @@ namespace MeteriaalManagement
 
             try
             {
+                var returnedCount = 0;
                 if (string.Equals(Path.GetExtension(ofd.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
                 {
                     using var workbook = new XLWorkbook(ofd.FileName);
                     foreach (var row in workbook.Worksheet(1).RowsUsed().Skip(1))
                     {
-                        ProcessReturnedPaklijstRow(Enumerable.Range(1, 7).Select(column => row.Cell(column).GetString()).ToArray());
+                        returnedCount += ProcessReturnedPaklijstRow(Enumerable.Range(1, 7).Select(column => row.Cell(column).GetString()).ToArray());
                     }
                 }
                 else
@@ -1310,13 +1422,15 @@ namespace MeteriaalManagement
                     foreach (var line in lines.Skip(1))
                     {
                         if (!string.IsNullOrWhiteSpace(line))
-                            ProcessReturnedPaklijstRow(ParseCsvLine(line));
+                            returnedCount += ProcessReturnedPaklijstRow(ParseCsvLine(line));
                     }
                 }
 
                 RefreshInventoryView();
                 SaveInventoryToLocalJson();
-                // Import voltooid.
+                StyledMessageBox.Show($"Retour verwerken gelukt. Er zijn {returnedCount} item(s) teruggekomen.",
+                    isBruikleen ? "Bruikleen retour voltooid" : "Paklijst retour voltooid",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (System.Exception ex)
             {
@@ -1324,25 +1438,25 @@ namespace MeteriaalManagement
             }
         }
 
-        private void ProcessReturnedPaklijstRow(string[] parts)
+        private int ProcessReturnedPaklijstRow(string[] parts)
         {
             if (parts.Length < 1)
-                return;
+                return 0;
 
             var id = parts[0];
             var item = InventoryItems.FirstOrDefault(i => i.Id == id);
             if (item is null)
-                return;
+                return 0;
 
-            var expectedQuantity = 1;
+            var expectedQuantity = Math.Max(1, item.Quantity);
             var returnedQuantity = expectedQuantity;
-            if (parts.Length >= 5 && int.TryParse(parts[4], out var parsedQuantity))
+            if (parts.Length >= 4 && int.TryParse(parts[3], out var parsedQuantity))
                 returnedQuantity = Math.Max(0, parsedQuantity);
 
             var missingQuantity = Math.Max(0, expectedQuantity - returnedQuantity);
 
-            if (parts.Length >= 6 && !string.IsNullOrWhiteSpace(parts[5]))
-                item.Location = parts[5];
+            if (parts.Length >= 5 && !string.IsNullOrWhiteSpace(parts[4]))
+                item.Location = parts[4];
 
             if (missingQuantity > 0)
             {
@@ -1364,11 +1478,12 @@ namespace MeteriaalManagement
             if (returnedQuantity == 0)
             {
                 InventoryItems.Remove(item);
-                return;
+                return 0;
             }
 
-            item.Quantity = 1;
+            item.Quantity = returnedQuantity;
             item.Status = InventoryStatus.Beschikbaar;
+            return Math.Min(expectedQuantity, returnedQuantity);
         }
 
         private string GetMissingItemId(string originalId)

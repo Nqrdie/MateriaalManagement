@@ -128,6 +128,8 @@ namespace MeteriaalManagement
 
             try
             {
+                var returnedCount = 0;
+                var processedIds = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
                 var lines = File.ReadAllLines(ofd.FileName, Encoding.UTF8);
                 foreach (var line in lines.Skip(1))
                 {
@@ -136,8 +138,12 @@ namespace MeteriaalManagement
                     if (parts.Length < 1) continue;
                     var id = parts[0];
                     var item = _items.FirstOrDefault(i => i.Id == id);
-                    if (item is not null)
+                    if (item is not null && processedIds.Add(item.Id))
                     {
+                        var returnedQuantity = Math.Max(1, item.Quantity);
+                        if (parts.Length >= 7 && int.TryParse(parts[6], out var parsedQuantity))
+                            returnedQuantity = Math.Max(0, parsedQuantity);
+
                         // returned -> available again and removed from any session membership
                         item.Status = InventoryStatus.Beschikbaar;
                         if (_paklijstIds.Remove(item.Id))
@@ -149,10 +155,12 @@ namespace MeteriaalManagement
                             if (!string.IsNullOrWhiteSpace(loc))
                                 item.Location = loc;
                         }
+
+                        returnedCount += returnedQuantity;
                     }
                 }
 
-                MessageBox.Show("Bruikleen ingelezen en items bijgewerkt.", "Import voltooid", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show($"Retour verwerken gelukt. Er zijn {returnedCount} item(s) teruggekomen.", "Bruikleen retour voltooid", MessageBoxButton.OK, MessageBoxImage.Information);
                 _availableView.Refresh();
             }
             catch (System.Exception ex)

@@ -104,7 +104,6 @@
                               SelectionChanged="UsersGrid_SelectionChanged">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Gebruiker" Binding="{Binding Username}" Width="*" IsReadOnly="True"/>
-                            <DataGridCheckBoxColumn Header="Admin" Binding="{Binding IsAdmin}" Width="90" IsReadOnly="True"/>
                             <DataGridTextColumn Header="Rol" Binding="{Binding RoleText}" Width="100" IsReadOnly="True"/>
                         </DataGrid.Columns>
                     </DataGrid>

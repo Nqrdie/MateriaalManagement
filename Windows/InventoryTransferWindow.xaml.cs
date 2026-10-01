@@ -10,6 +10,7 @@ namespace MeteriaalManagement
         {
             InitializeComponent();
             _mainWindow = mainWindow;
+            DataContext = mainWindow;
         }
 
         private void Export_Click(object sender, RoutedEventArgs e)
@@ -20,6 +21,11 @@ namespace MeteriaalManagement
         private void Import_Click(object sender, RoutedEventArgs e)
         {
             _mainWindow.ImportFullInventory();
+        }
+
+        private void ClearInventory_Click(object sender, RoutedEventArgs e)
+        {
+            _mainWindow.ClearFullInventory(this);
         }
     }
 }
