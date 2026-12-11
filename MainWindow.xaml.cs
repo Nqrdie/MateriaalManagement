@@ -30,7 +30,7 @@ namespace MeteriaalManagement
             InventoryStatus.Kapot,
             InventoryStatus.Vermist
         };
-        // Known locations used for navigation and dropdowns
+
         public ObservableCollection<string> Locations { get; } = new()
         {
             "X0.12",
@@ -75,7 +75,6 @@ namespace MeteriaalManagement
         private UserAccount? _currentAccount;
         private bool _isLoadingAccountData;
 
-        // Statistics backing fields
         private int _totalCount;
         private int _inUseCount;
         private int _availableCount;
@@ -108,7 +107,6 @@ namespace MeteriaalManagement
             InitializeComponent();
             DataContext = this;
 
-            // Ensure the main initialization runs on Loaded; the password dialog is shown first inside MainWindow_Loaded
             Loaded += MainWindow_Loaded;
         }
 
@@ -213,7 +211,6 @@ namespace MeteriaalManagement
             {
                 ObfuscatedJsonStore.WriteJson(dialog.FileName,
                     JsonSerializer.Serialize(transfer, new JsonSerializerOptions { WriteIndented = true }));
-                // Export voltooid.
             }
             catch (Exception ex)
             {
@@ -269,7 +266,6 @@ namespace MeteriaalManagement
                 AppendLog("Import", $"Volledige inventaris geïmporteerd uit {Path.GetFileName(dialog.FileName)}");
                 SaveInventoryToLocalJson();
                 SaveLocationsToLocalJson();
-                // Import voltooid.
             }
             catch (Exception ex)
             {
@@ -309,20 +305,17 @@ namespace MeteriaalManagement
 
         private void MainWindow_Loaded(object? sender, RoutedEventArgs e)
         {
-            // Show password dialog first. If user cancels or fails, close main window and skip initialization.
             if (!ShowLogin())
             {
                 Close();
                 return;
             }
 
-            // Prepare a view for filtering/sorting
             _inventoryView = CollectionViewSource.GetDefaultView(InventoryItems);
             _inventoryView.Filter = InventoryFilter;
             ApplyInventoryGrouping();
             ApplyInventorySort();
 
-            // Subscribe to collection / item changes so we persist locally
             InventoryItems.CollectionChanged -= InventoryItems_CollectionChanged;
             InventoryItems.CollectionChanged += InventoryItems_CollectionChanged;
             Locations.CollectionChanged -= Locations_CollectionChanged;
@@ -330,29 +323,23 @@ namespace MeteriaalManagement
             foreach (var it in InventoryItems)
                 SubscribeToItemChanges(it);
 
-            // Load local JSON if present
             LoadLocationsFromLocalJson();
             LoadInventoryFromLocalJson();
 
-            // Find the ItemsControl that shows the cards
             _itemsControl = FindVisualChildren<ItemsControl>(this).FirstOrDefault(ic => ic.ItemsSource == InventoryItems)
                             ?? FindVisualChildren<ItemsControl>(this).FirstOrDefault();
 
-            // Hook interaction handlers
             if (FindName("SearchBox") is TextBox searchBox)
             {
                 searchBox.TextChanged += SearchBox_TextChanged;
             }
 
-            // Attach click handlers to visible buttons (some are wired in XAML too)
             foreach (var button in FindVisualChildren<Button>(this))
             {
-                // Avoid attaching multiple times
                 button.Click -= GenericButton_Click;
                 button.Click += GenericButton_Click;
             }
 
-            // Attach a mouse-up handler on the items control to detect clicks on cards
             if (_itemsControl is not null)
             {
                 _itemsControl.PreviewMouseLeftButtonUp -= ItemsControl_PreviewMouseLeftButtonUp;
@@ -360,20 +347,17 @@ namespace MeteriaalManagement
             }
 
             UpdateStatistics();
-            // Keep initial location button highlight consistent (XAML had Alle Locaties highlighted by default)
             RefreshLocationButtonHighlights();
         }
 
         private void InventoryItems_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
-            // Subscribe to new items' PropertyChanged so we persist on changes
             if (e.NewItems != null)
             {
                 foreach (InventoryItem it in e.NewItems)
                     SubscribeToItemChanges(it);
             }
 
-            // Optionally unsubscribe removed items
             if (e.OldItems != null)
             {
                 foreach (InventoryItem it in e.OldItems)
@@ -400,7 +384,6 @@ namespace MeteriaalManagement
 
         private void Item_PropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            // Persist whenever an item property changes
             RefreshInventoryView();
             if (!_isLoadingAccountData)
                 SaveInventoryToLocalJson();
@@ -430,7 +413,6 @@ namespace MeteriaalManagement
 
         private void RefreshLocationButtonHighlights()
         {
-            // Highlight only sidebar navigation buttons. Header/action buttons keep their own primary background.
             var navStyle = TryFindResource("NavItemStyle") as Style;
             foreach (var btn in FindVisualChildren<Button>(this))
             {
@@ -631,7 +613,6 @@ namespace MeteriaalManagement
                 return;
             }
 
-            // Primary actions
             if (txtLower.Contains("nieuw item"))
             {
                 ShowAddItemWindow();
@@ -644,7 +625,6 @@ namespace MeteriaalManagement
                 return;
             }
 
-            // Header buttons: allow exact short labels ("Paklijst", "Bruikleen") as well as longer ones
             if (txtLower == "paklijst" || txtLower.Contains("paklijst aanmaken"))
             {
                 ShowPaklijstWindow();
@@ -693,8 +673,6 @@ namespace MeteriaalManagement
                 SetItemsPanelToStackPanel();
                 return;
             }
-
-            // Treat other nav buttons as location filters; "Alle Locaties" clears
             if (text.Equals("Alle Locaties", StringComparison.OrdinalIgnoreCase))
             {
                 ResetInventoryScope();
@@ -718,7 +696,6 @@ namespace MeteriaalManagement
         private void ShowAddItemWindow()
         {
             var keepHome = IsHomeScreen;
-            // pass known locations so user chooses from dropdown
             var dlg = new AddEditItemWindow(Locations) { Owner = this };
             if (dlg.ShowDialog() == true && dlg.Results.Count > 0)
             {
@@ -734,7 +711,6 @@ namespace MeteriaalManagement
                 IsHomeScreen = keepHome;
                 IsLogsScreen = false;
                 RefreshInventoryView();
-                // Persist immediately
                 SaveInventoryToLocalJson();
                 UpdateStatistics();
             }
@@ -1263,8 +1239,6 @@ namespace MeteriaalManagement
 
         private static string? ExtractButtonText(Button btn)
         {
-            // Button.Content could be a string, a TextBlock, or a Panel containing TextBlocks.
-            // Prefer the most meaningful text (longer text or containing letters/digits).
             if (btn.Content is string s)
                 return s;
 
@@ -1282,11 +1256,9 @@ namespace MeteriaalManagement
                         if (string.IsNullOrEmpty(txt))
                             continue;
 
-                        // Prefer text with letters/digits or length > 1 (avoid single-symbol labels like "＋")
                         if (txt.Length > 1 || txt.Any(char.IsLetterOrDigit))
                             return txt;
 
-                        // keep first non-empty as fallback
                         if (fallback is null)
                             fallback = t;
                     }
@@ -1296,12 +1268,10 @@ namespace MeteriaalManagement
                     return fallback.Text;
             }
 
-            // If template content or other cases, attempt visual tree search and apply same selection heuristic
             var texts = FindVisualChildren<TextBlock>(btn).Select(t => (t.Text ?? string.Empty).Trim()).Where(x => !string.IsNullOrEmpty(x)).ToList();
             if (texts.Count == 0)
                 return null;
 
-            // prefer text containing letters/digits or longer
             var best = texts.FirstOrDefault(x => x.Length > 1 || x.Any(char.IsLetterOrDigit));
             return best ?? texts.First();
         }
@@ -1389,7 +1359,6 @@ namespace MeteriaalManagement
             if (dlg.Completed) AppendLog(asBruikleen ? "Bruikleen voltooid" : "Paklijst voltooid", dlg.CompletedSummary);
             RefreshInventoryView();
 
-            // Persist any status changes made in paklijst window
             SaveInventoryToLocalJson();
             UpdateStatistics();
         }
@@ -1548,7 +1517,6 @@ namespace MeteriaalManagement
             }
             catch
             {
-                // ignore failures for now; export will still be available via SaveFileDialog
             }
         }
 
@@ -1584,7 +1552,6 @@ namespace MeteriaalManagement
             }
             catch
             {
-                // swallow IO errors silently; user can still export manually
             }
         }
 
@@ -1656,7 +1623,6 @@ namespace MeteriaalManagement
                 InventoryItems.Clear();
                 foreach (var d in dto)
                 {
-                    // find matching status by name
                     var status = Statuses.FirstOrDefault(s => s.Name == d.StatusName) ?? InventoryStatus.Beschikbaar;
                     var quantity = Math.Max(1, d.Quantity);
                     var groupId = d.GroupId ?? (quantity > 1 ? d.Id : null);
@@ -1673,7 +1639,6 @@ namespace MeteriaalManagement
             }
             catch
             {
-                // ignore errors but don't crash UI
             }
         }
 
@@ -1706,7 +1671,6 @@ namespace MeteriaalManagement
                 var opts = new JsonSerializerOptions { WriteIndented = true };
                 var txt = JsonSerializer.Serialize(dto, opts);
                 ObfuscatedJsonStore.WriteJson(sfd.FileName, txt);
-                // Export voltooid.
             }
             catch (System.Exception ex)
             {
@@ -1801,9 +1765,6 @@ namespace MeteriaalManagement
                 Details = details
             });
 
-            // Sla logs direct op in beide plekken: los logbestand én hoofd-JSON.
-            // Eerder werd alleen het losse logbestand direct bijgewerkt, waardoor het hoofdbestand
-            // pas later logs kreeg als er nog een aparte inventory-save gebeurde.
             SaveLogsToLocalJson();
             SaveInventoryToLocalJson();
             if (IsLogsScreen)
@@ -1972,14 +1933,12 @@ namespace MeteriaalManagement
         public int Quantity { get => _quantity; set { if (_quantity != value) { _quantity = value; RaisePropertyChanged(nameof(Quantity)); } } }
         public string Description { get => _description; set { if (_description != value) { _description = value; RaisePropertyChanged(nameof(Description)); } } }
 
-        // New: whether this item is currently selected for a paklijst/bruikleen in UI
         public bool InPaklijst { get => _inPaklijst; set { if (_inPaklijst != value) { _inPaklijst = value; RaisePropertyChanged(nameof(InPaklijst)); RaisePropertyChanged(nameof(SelectionBadge)); } } }
         public bool InBruikleen { get => _inBruikleen; set { if (_inBruikleen != value) { _inBruikleen = value; RaisePropertyChanged(nameof(InBruikleen)); RaisePropertyChanged(nameof(SelectionBadge)); } } }
         public bool IsContainer { get => _isContainer; set { if (_isContainer != value) { _isContainer = value; RaisePropertyChanged(nameof(IsContainer)); RaisePropertyChanged(nameof(StatusText)); RaisePropertyChanged(nameof(Icon)); RaisePropertyChanged(nameof(GroupKey)); RaisePropertyChanged(nameof(PaklijstName)); } } }
         public string PaklijstName => IsContainer ? $"▣ {Name}" : (!string.IsNullOrWhiteSpace(ContainerId) ? $"   ↳ {Name}" : Name);
         public string SelectionBadge => InPaklijst ? "Paklijst" : (InBruikleen ? "Bruikleen" : string.Empty);
 
-        // Simple icon indicator based on first letter of Name or Code
         public string Icon => IsContainer ? "▣" : (!string.IsNullOrWhiteSpace(Name) ? Name.Substring(0, 1).ToUpperInvariant() : (!string.IsNullOrWhiteSpace(Code) ? Code.Substring(0, 1).ToUpperInvariant() : "•"));
 
         public InventoryItem(
